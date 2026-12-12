@@ -60,17 +60,34 @@ interface LineProps {
   line: Line
   lineNum: number
   activeLine: number
+  /** 深色底（外屏歌词页）用固定亮色，避免跟随浅色主题变成深灰字 */
+  light?: boolean
+  /** 字号倍数，外屏小屏要放大一些才看得清 */
+  fontScale?: number
+  /** 每行固定宽度（dp）。不给则依赖父容器，外屏容易出现测量不到宽度导致不换行 */
+  lineWidth?: number
   onLayout: (lineNum: number, height: number, width: number) => void
 }
-const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
+const LrcLine = memo(({ line, lineNum, activeLine, light, fontScale = 1, lineWidth, onLayout }: LineProps) => {
   const theme = useTheme()
   const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
-  const size = lrcFontSize / 10
+  const size = lrcFontSize / 10 * fontScale
   const lineHeight = setSpText(size) * 1.3
 
   const colors = useMemo(() => {
     const active = activeLine == lineNum
+    if (light) {
+      return active ? [
+        '#ffffff',
+        'rgba(255,255,255,0.80)',
+        1,
+      ] as const : [
+        'rgba(255,255,255,0.62)',
+        'rgba(255,255,255,0.40)',
+        0.75,
+      ] as const
+    }
     return active ? [
       theme['c-primary'],
       theme['c-primary-alpha-200'],
@@ -80,7 +97,10 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
       theme['c-300'],
       0.6,
     ] as const
-  }, [activeLine, lineNum, theme])
+  }, [activeLine, lineNum, light, theme])
+
+  // 外屏是窄屏，歌词居中比左对齐更整齐，这里不跟随全局设置
+  const align = light ? 'center' : textAlign
 
   const handleLayout = ({ nativeEvent }: LayoutChangeEvent) => {
     onLayout(lineNum, nativeEvent.layout.height, nativeEvent.layout.width)
@@ -90,18 +110,20 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   // textBreakStrategy="simple" 用于解决某些设备上字体被截断的问题
   // https://stackoverflow.com/a/72822360
   return (
-    <View style={styles.line} onLayout={handleLayout}>
+    <View style={[styles.line, lineWidth ? { width: lineWidth } : { width: '100%' }]} onLayout={handleLayout}>
       <AnimatedColorText style={{
         ...styles.lineText,
-        textAlign,
+        textAlign: align,
         lineHeight,
+        width: lineWidth ?? '100%',
       }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={size}>{line.text}</AnimatedColorText>
       {
         line.extendedLyrics.map((lrc, index) => {
           return (<AnimatedColorText style={{
             ...styles.lineTranslationText,
-            textAlign,
+            textAlign: align,
             lineHeight: lineHeight * 0.8,
+            width: lineWidth ?? '100%',
           }} textBreakStrategy="simple" key={index} color={colors[1]} opacity={colors[2]} size={size * 0.8}>{lrc}</AnimatedColorText>)
         })
       }
@@ -109,12 +131,25 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   )
 }, (prevProps, nextProps) => {
   return prevProps.line === nextProps.line &&
+    prevProps.light === nextProps.light &&
+    prevProps.fontScale === nextProps.fontScale &&
     prevProps.activeLine != nextProps.lineNum &&
     nextProps.activeLine != nextProps.lineNum
 })
 const wait = async() => new Promise(resolve => setTimeout(resolve, 100))
 
-export default () => {
+export default ({ paddingTop = 0, paddingBottom = 0, spaceHeight, light = false, fontScale = 1, lineWidth }: {
+  paddingTop?: number
+  paddingBottom?: number
+  /** 首尾留白高度（dp）。不传则按容器宽度的 100% 自适应 */
+  spaceHeight?: number
+  /** 深色底用固定亮色文字 */
+  light?: boolean
+  /** 字号倍数 */
+  fontScale?: number
+  /** 每行固定宽度（dp），外屏用它锁死换行宽度 */
+  lineWidth?: number
+}) => {
   const lyricLines = useLrcSet()
   const { line } = useLrcPlay()
   const flatListRef = useRef<FlatList>(null)
@@ -299,17 +334,17 @@ export default () => {
 
   const renderItem: FlatListType['renderItem'] = ({ item, index }) => {
     return (
-      <LrcLine line={item} lineNum={index} activeLine={line} onLayout={handleLineLayout} />
+      <LrcLine line={item} lineNum={index} activeLine={line} light={light} fontScale={fontScale} lineWidth={lineWidth} onLayout={handleLineLayout} />
     )
   }
   const getkey: FlatListType['keyExtractor'] = (item, index) => `${index}${item.text}`
 
   const spaceComponent = useMemo(() => (
-    <View style={styles.space} onLayout={handleSpaceLayout}></View>
-  ), [handleSpaceLayout])
+    <View style={spaceHeight ? { height: spaceHeight } : styles.space} onLayout={handleSpaceLayout}></View>
+  ), [handleSpaceLayout, spaceHeight])
 
   return (
-    <>
+    <View style={{ flex: 1, paddingTop, paddingBottom }}>
       <FlatList
         data={lyricLines}
         renderItem={renderItem}
@@ -327,15 +362,15 @@ export default () => {
         onScroll={handleScroll}
       />
       { isShowLyricProgressSetting ? <PlayLine ref={playLineRef} onPlayLine={handlePlayLine} /> : null }
-    </>
+    </View>
   )
 }
 
 const styles = createStyle({
   container: {
     flex: 1,
-    paddingLeft: 20,
-    paddingRight: 20,
+    paddingLeft: 14,
+    paddingRight: 14,
     // backgroundColor: 'rgba(0,0,0,0.1)',
   },
   space: {

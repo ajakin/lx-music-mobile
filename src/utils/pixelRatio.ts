@@ -62,7 +62,6 @@ function syncMetrics() {
   const scaleH = screenPxH / designHeight
   const rawDp = Math.min(scaleW, scaleH, 3.1) / pixelRatio
   scale = Math.max(rawDp, minScaleDp) * pixelRatio
-  if (__DEV__) console.log('[LX] syncMetrics', win.width, win.height, 'pr', pr, 'scaleDp', (scale / pixelRatio).toFixed(3))
 }
 
 /**

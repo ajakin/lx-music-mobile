@@ -6,6 +6,7 @@ import { useMyList } from '@/store/list/hook'
 import ListItem, { styles as listStyles } from './ListItem'
 import CreateUserList from './CreateUserList'
 import { useWindowSize } from '@/utils/hooks'
+import { getSafeContentSize } from '@/utils/windowSizeTools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
@@ -55,14 +56,21 @@ export default ({ musicInfo, onPress }: {
   const windowSize = useWindowSize()
   const allList = useMyList()
   const itemWidth = useMemo(() => {
-    let w = Math.floor(windowSize.width * 0.9 - (styles.list.paddingLeft + styles.list.paddingRight))
+    // 按内容安全区（外屏要扣掉摄像头禁区）算，不能直接用整屏宽度，
+    // 否则按钮会溢出到禁区下面被物理遮挡。
+    const safe = getSafeContentSize(windowSize.width, windowSize.height)
+    // 与 Dialog 的 maxWidth（92%）保持一致，留一点余量给弹窗内边距
+    let w = Math.floor(safe.width * 0.92 - (styles.list.paddingLeft + styles.list.paddingRight))
     let n = Math.floor(w / scaleSizeW(150))
     if (n > 10) n = 10
+    if (n < 1) n = 1
     return Math.floor((w - 1) / n)
   }, [windowSize])
 
   return (
-    <ScrollView style={{ flexGrow: 0 }}>
+    // flexShrink 必须给，否则字体放大后列表总高超过 Dialog 的 maxHeight 时，
+    // 末尾的「新建列表」按钮会被直接裁掉且无法滚动出来。
+    <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
       <View style={styles.list} onStartShouldSetResponder={() => true}>
         { allList.map(info => <ListItem key={info.id} listInfo={info} musicInfo={musicInfo} onPress={onPress} width={itemWidth} />) }
         <EditListItem itemWidth={itemWidth} />

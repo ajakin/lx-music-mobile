@@ -13,6 +13,8 @@ export interface ImageProps extends ViewProps {
   url?: string | number | null
   cache?: boolean
   resizeMode?: ComponentProps<typeof FastImage>['resizeMode']
+  /** 模糊半径，用于把封面当背景氛围时柔化 */
+  blurRadius?: number
   onError?: (url: string | number) => void
 }
 
@@ -34,7 +36,7 @@ const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], native
   )
 })
 
-const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID }: ImageProps) => {
+const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID, blurRadius }: ImageProps) => {
   const [isError, setError] = useState(false)
   const handleError = useCallback(() => {
     setError(true)
@@ -63,6 +65,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID
             }}
             onError={handleError}
             resizeMode={resizeMode}
+            blurRadius={blurRadius}
             nativeID={nativeID}
           />
         )

@@ -35,10 +35,9 @@ export default forwardRef<MusicAddModalType, MusicAddModalProps>(({ onAdded }, r
   useImperativeHandle(ref, () => ({
     show(selectInfo) {
       setSelectInfo(selectInfo)
-
-      requestAnimationFrame(() => {
-        dialogRef.current?.setVisible(true)
-      })
+      // Dialog 组件一直在渲染树里，ref 已就绪，直接展示即可。
+      // 原先用 requestAnimationFrame 等下一帧，在独立 Activity 里时机不稳会丢调用。
+      dialogRef.current?.setVisible(true)
     },
   }))
 

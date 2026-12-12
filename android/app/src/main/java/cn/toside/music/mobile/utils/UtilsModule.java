@@ -6,12 +6,15 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.util.Log;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -29,6 +32,7 @@ import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -304,34 +308,129 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     promise.resolve(localeStr);
   }
 
-  // https://github.com/Anthonyzou/react-native-full-screen/blob/master/android/src/main/java/com/rn/full/screen/FullScreen.java
-  //  @ReactMethod
-  //  public void onFullScreen() {
-  //    UiThreadUtil.runOnUiThread(() -> {
-  //      Activity currentActivity = reactContext.getCurrentActivity();
-  //      if (currentActivity == null) return;
-  //      currentActivity.getWindow().getDecorView().setSystemUiVisibility(
-  //        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-  //          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-  //          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-  //          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION // hide nav bar
-  //          | View.SYSTEM_UI_FLAG_FULLSCREEN // hide status bar
-  //          | View.SYSTEM_UI_FLAG_IMMERSIVE
-  //      );
-  //    });
-  //  }
-  //  @ReactMethod
-  //  public void offFullScreen() {
-  //    UiThreadUtil.runOnUiThread(() -> {
-  //      Activity currentActivity = reactContext.getCurrentActivity();
-  //      if (currentActivity == null) return;
-  //      currentActivity.getWindow().getDecorView().setSystemUiVisibility(
-  //        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-  //          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-  //          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-  //      );
-  //    });
-  //  }
+  /**
+   * 打开外屏专用的播放详情页 Activity。
+   *
+   * 播放页需要隐藏 MIUI 的时钟悬浮层，而那个开关是 Activity 级声明、只在启动时读一次，
+   * 所以只能放到独立的 Activity 里。JS 侧不再用 RNN push 打开播放页。
+   */
+  @ReactMethod
+  public void openFlipPlayDetail(Promise promise) {
+    try {
+      Activity activity = reactContext.getCurrentActivity();
+      if (activity == null) {
+        promise.reject("ERROR", "no current activity");
+        return;
+      }
+      android.content.Intent intent = new android.content.Intent(activity, cn.toside.music.mobile.FlipPlayDetailActivity.class);
+      activity.startActivity(intent);
+      activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+      promise.resolve(true);
+    } catch (Exception e) {
+      promise.reject("ERROR", e);
+    }
+  }
+
+  /**
+   * 关闭外屏播放详情页，回到主界面（列表页带时钟）。
+   */
+  @ReactMethod
+  public void closeFlipPlayDetail(Promise promise) {
+    try {
+      Activity activity = reactContext.getCurrentActivity();
+      if (activity instanceof cn.toside.music.mobile.FlipPlayDetailActivity) {
+        activity.finish();
+        activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+      }
+      promise.resolve(true);
+    } catch (Exception e) {
+      promise.reject("ERROR", e);
+    }
+  }
+
+  /**
+   * 返回窗口真实的绘制尺寸。
+   *
+   * 折叠屏外屏全屏模式下（supportFlipFullScreen=0），WindowManager 给窗口 1208x1392，
+   * 但 mAppBounds 仍是贴边的 810x1392，导致 React Native 的 Dimensions 只拿到 249dp。
+   * 这里直接读 decorView 的实际宽高，拿到真实铺满后的尺寸，让 JS 能按整屏布局。
+   */
+  @ReactMethod
+  public void getRealWindowSize(Promise promise) {
+    WritableMap params = Arguments.createMap();
+    Activity currentActivity = reactContext.getCurrentActivity();
+    if (currentActivity == null) {
+      params.putInt("width", 0);
+      params.putInt("height", 0);
+      promise.resolve(params);
+      return;
+    }
+    View decorView = currentActivity.getWindow().getDecorView();
+    int width = decorView.getWidth();
+    int height = decorView.getHeight();
+    android.util.Log.d("LXFLIP", "getRealWindowSize called decor=" + width + "x" + height);
+    if (width <= 0 || height <= 0) {
+      Rect rect = new Rect();
+      currentActivity.getWindow().getWindowManager().getDefaultDisplay().getRectSize(rect);
+      width = rect.width();
+      height = rect.height();
+    }
+    android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+    currentActivity.getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+    android.util.Log.d("LXFLIP", "realWindow decor=" + width + "x" + height
+      + " display=" + dm.widthPixels + "x" + dm.heightPixels + " density=" + dm.density);
+    params.putInt("width", width);
+    params.putInt("height", height);
+    params.putInt("displayWidth", dm.widthPixels);
+    params.putInt("displayHeight", dm.heightPixels);
+    params.putDouble("density", dm.density);
+
+    // 屏幕挖孔（折叠屏外屏的摄像头模组）的安全边距，单位 px。
+    // MIX Flip 2 外屏表现为右侧一条 398px 宽的竖带，内容压上去会被摄像头遮挡。
+    int cutoutLeft = 0, cutoutTop = 0, cutoutRight = 0, cutoutBottom = 0;
+    // 摄像头孔洞的实际矩形（px，屏幕坐标系），用于把孔包进装饰图形里
+    int camLeft = 0, camTop = 0, camRight = 0, camBottom = 0;
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+      android.view.WindowInsets insets = decorView.getRootWindowInsets();
+      if (insets != null) {
+        android.view.DisplayCutout cutout = insets.getDisplayCutout();
+        if (cutout != null) {
+          cutoutLeft = cutout.getSafeInsetLeft();
+          cutoutTop = cutout.getSafeInsetTop();
+          cutoutRight = cutout.getSafeInsetRight();
+          cutoutBottom = cutout.getSafeInsetBottom();
+          try {
+            java.util.List<Rect> rects = cutout.getBoundingRects();
+            if (rects != null && !rects.isEmpty()) {
+              Rect first = rects.get(0);
+              camLeft = first.left;
+              camTop = first.top;
+              camRight = first.right;
+              camBottom = first.bottom;
+            }
+          } catch (Throwable ignored) {
+          }
+        }
+      }
+    }
+    // 状态栏高度优先取系统资源，沉浸式模式下 window insets 常被清成 0
+    int statusBarInset = 0;
+    int resId = reactContext.getResources().getIdentifier("status_bar_height", "dimen", "android");
+    if (resId > 0) statusBarInset = reactContext.getResources().getDimensionPixelSize(resId);
+    android.util.Log.d("LXFLIP", "insets cutout=" + cutoutLeft + "," + cutoutTop + ","
+      + cutoutRight + "," + cutoutBottom + " statusBar=" + statusBarInset
+      + " cam=" + camLeft + "," + camTop + "," + camRight + "," + camBottom);
+    params.putInt("cutoutLeft", cutoutLeft);
+    params.putInt("cutoutTop", cutoutTop);
+    params.putInt("cutoutRight", cutoutRight);
+    params.putInt("cutoutBottom", cutoutBottom);
+    params.putInt("camLeft", camLeft);
+    params.putInt("camTop", camTop);
+    params.putInt("camRight", camRight);
+    params.putInt("camBottom", camBottom);
+    params.putInt("statusBarInset", statusBarInset);
+    promise.resolve(params);
+  }
 
   @ReactMethod
   public void getWindowSize(Promise promise) {
@@ -348,11 +447,21 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     Window window = currentActivity.getWindow();
     Rect rect = new Rect();
     window.getDecorView().getWindowVisibleDisplayFrame(rect);
-    // View decorView = window.getDecorView();
-    // int width = decorView.getMeasuredWidth();
-    // int height = decorView.getMeasuredHeight();
-    params.putInt("width", rect.width());
-    params.putInt("height", rect.height());
+    // 沉浸式全屏（supportFlipFullScreen=0）下 getWindowVisibleDisplayFrame 会返回
+    // 200000x200000 这类无效值，必须校验，否则 JS 侧会拿到 61538dp 的荒谬尺寸。
+    android.util.DisplayMetrics realDm = new android.util.DisplayMetrics();
+    currentActivity.getWindowManager().getDefaultDisplay().getRealMetrics(realDm);
+    int maxW = realDm.widthPixels * 2 + 100;
+    int maxH = realDm.heightPixels * 2 + 100;
+    int w = rect.width();
+    int h = rect.height();
+    if (w <= 0 || w > maxW || h <= 0 || h > maxH) {
+      // 兜底：用真实屏幕尺寸
+      w = realDm.widthPixels;
+      h = realDm.heightPixels;
+    }
+    params.putInt("width", w);
+    params.putInt("height", h);
     promise.resolve(params);
   }
 
@@ -382,4 +491,3 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     }).start();
   }
 }
-

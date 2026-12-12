@@ -1,24 +1,30 @@
 import { memo, useCallback, useRef, useEffect } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions, AppState, type AppStateStatus } from 'react-native'
 import commonState from '@/store/common/state'
-import settingState from '@/store/setting/state'
 import { setStatusbarHeight } from '@/core/common'
-import { windowSizeTools, getWindowSize } from '@/utils/windowSizeTools'
+import { windowSizeTools } from '@/utils/windowSizeTools'
+import { getRealWindowSize } from '@/utils/nativeModules/utils'
 
-const getStatusbarHeight = (winHeight: number, layoutHeight: number) => {
-  const height = (!settingState.setting['common.alwaysKeepStatusbarHeight'] &&
-          parseFloat(winHeight.toFixed(2)) >= parseFloat(layoutHeight.toFixed(2)))
-    ? 0
-    : (StatusBar.currentHeight ?? 0)
-
-  return height
+/**
+ * 状态栏高度（dp）。
+ *
+ * 本 App 的 Activity 都是沉浸式的（FLAG_LAYOUT_NO_LIMITS + FULLSCREEN），
+ * 内容会画到状态栏下面，所以「窗口高度 == 布局高度」并不能说明没有状态栏。
+ * 优先用原生读到的系统状态栏高度；为 0 时只看是否外屏来决定要不要补。
+ */
+const getStatusbarHeight = (height: number, statusBarInset = 0) => {
+  if (statusBarInset > 0) return statusBarInset
+  // 外屏（372x428 这类短屏）铺满整屏，必须自己让出状态栏；内屏由 RNN 处理
+  const isOuter = height >= 320 && height <= 500
+  if (!isOuter) return 0
+  return StatusBar.currentHeight ?? 24
 }
 
 export default memo(() => {
   const viewRef = useRef<View>(null)
   const currentHeightRef = useRef(commonState.statusbarHeight)
   const sizeRef = useRef<[number, number]>([0, 0])
-  const lastLayoutRef = useRef<{ width: number, height: number } | null>(null)
+  const probesRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
 
   const applySize = useCallback((width: number, height: number) => {
     const w = Math.round(width)
@@ -26,17 +32,42 @@ export default memo(() => {
     if (!w || !h) return
     if (sizeRef.current[0] === w && sizeRef.current[1] === h) return
     sizeRef.current = [w, h]
-    lastLayoutRef.current = { width: w, height: h }
 
-    void getWindowSize().then(size => {
-      const barHeight = getStatusbarHeight(size.height || h, h)
+    void getRealWindowSize().then(real => {
+      const window = Dimensions.get('window')
+      const density = real?.density && real.density > 0 ? real.density : window.scale
+      // 整屏尺寸（背景可用）
+      const fullW = real && real.width > 0 ? Math.round(real.width / density) : w
+      const fullH = real && real.height > 0 ? Math.round(real.height / density) : h
+      // 摄像头模组占用的安全边距。MIX Flip 2 外屏是屏幕右下角一块 398x728px 的区域，
+      // 系统以 DisplayCutout right inset 的形式给出，内容压上去会被摄像头物理遮挡。
+      const insetRight = real ? Math.round(real.cutoutRight / density) : 0
+      const insetTop = real ? Math.round(real.cutoutTop / density) : 0
+      const statusBarInset = real ? Math.round(real.statusBarInset / density) : 0
+      // 摄像头孔洞的实际矩形（dp），保留给需要精确避让孔洞的场景
+      const camera = real && real.camRight > 0
+        ? {
+            left: Math.round(real.camLeft / density),
+            top: Math.round(real.camTop / density),
+            right: Math.round(real.camRight / density),
+            bottom: Math.round(real.camBottom / density),
+          }
+        : { left: 0, top: 0, right: 0, bottom: 0 }
+
+      const barHeight = getStatusbarHeight(fullH, statusBarInset)
       if (currentHeightRef.current !== barHeight) {
         currentHeightRef.current = barHeight
         setStatusbarHeight(barHeight)
       }
       const currentSize = windowSizeTools.getSize()
-      if (currentSize.width !== w || currentSize.height !== h) {
-        windowSizeTools.setWindowSize(w, h)
+      if (currentSize.width !== fullW || currentSize.height !== fullH) {
+        windowSizeTools.setWindowSize(
+          fullW,
+          fullH,
+          { width: fullW, height: fullH },
+          { top: insetTop, right: insetRight, bottom: 0, left: 0 },
+          camera,
+        )
       }
     })
   }, [])
@@ -53,39 +84,33 @@ export default memo(() => {
     })
   }, [applySize])
 
+  /**
+   * 接力瞬间布局要过几帧才稳定，单次测量会拿到中间值。
+   * 用一串有限次复测覆盖这段窗口（而不是常驻轮询——那样每秒都要跨 bridge
+   * 问一次原生尺寸，白白耗电还刷日志）。
+   */
+  const clearProbes = useCallback(() => {
+    for (const timer of probesRef.current) clearTimeout(timer)
+    probesRef.current = []
+  }, [])
+  const probeBurst = useCallback((delays = [0, 120, 400, 900]) => {
+    clearProbes()
+    probesRef.current = delays.map(delay => setTimeout(measureNow, delay))
+  }, [clearProbes, measureNow])
+
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null
-    const startPolling = () => {
-      if (timer) return
-      timer = setInterval(measureNow, 600)
-    }
-    const stopPolling = () => {
-      if (!timer) return
-      clearInterval(timer)
-      timer = null
-    }
-    measureNow()
-    startPolling()
+    probeBurst()
 
     const appStateSub = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'active') {
-        measureNow()
-        startPolling()
-      } else {
-        stopPolling()
-      }
+      if (state === 'active') probeBurst()
     })
 
-    const dimensionsSub = Dimensions.addEventListener('change', () => {
-      // 接力后布局可能晚几帧才稳定，多次采样
-      measureNow()
-      setTimeout(measureNow, 120)
-      setTimeout(measureNow, 400)
-    })
+    const dimensionsSub = Dimensions.addEventListener('change', () => { probeBurst() })
 
     const handleSettingUpdate = (keys: Array<keyof LX.AppSetting>) => {
       if (!keys.includes('common.alwaysKeepStatusbarHeight') || !sizeRef.current[1]) return
-      const height = getStatusbarHeight(sizeRef.current[0], sizeRef.current[1])
+      // sizeRef 存的是 [width, height]，这里要的是高度
+      const height = getStatusbarHeight(sizeRef.current[1])
 
       if (currentHeightRef.current != height) {
         currentHeightRef.current = height
@@ -95,11 +120,12 @@ export default memo(() => {
     global.state_event.on('configUpdated', handleSettingUpdate)
 
     return () => {
-      stopPolling()
+      clearProbes()
       appStateSub.remove()
       dimensionsSub.remove()
       global.state_event.off('configUpdated', handleSettingUpdate)
     }
-  }, [measureNow])
+  }, [clearProbes, probeBurst])
+
   return (<View ref={viewRef} style={StyleSheet.absoluteFill} onLayout={handleLayout} />)
-}, () => true)
+})

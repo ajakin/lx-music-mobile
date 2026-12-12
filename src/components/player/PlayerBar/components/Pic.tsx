@@ -1,4 +1,4 @@
-import { StyleSheet, TouchableOpacity } from 'react-native'
+import { TouchableOpacity } from 'react-native'
 import { navigations } from '@/navigation'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
@@ -9,7 +9,7 @@ import Image from '@/components/common/Image'
 import { useCallback } from 'react'
 import { setLoadErrorPicUrl, setMusicInfo } from '@/core/player/playInfo'
 
-export default ({ isHome }: { isHome: boolean }) => {
+export default ({ isHome, size, radius = 2 }: { isHome: boolean, size?: number, radius?: number }) => {
   const musicInfo = usePlayerMusicInfo()
   const handlePress = () => {
     // console.log('')
@@ -34,11 +34,12 @@ export default ({ isHome }: { isHome: boolean }) => {
     })
   }, [])
 
-  const picHeight = scaleSizeH(46)
+  // 不传 size 时沿用随字号缩放的 46dp；窄屏播放条会显式传固定尺寸
+  const picHeight = size ?? scaleSizeH(46)
 
   return (
     <TouchableOpacity onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Image url={musicInfo.pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={{ width: picHeight, height: picHeight, borderRadius: 2 }} onError={handleError} />
+      <Image url={musicInfo.pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={{ width: picHeight, height: picHeight, borderRadius: radius }} onError={handleError} />
     </TouchableOpacity>
   )
 }

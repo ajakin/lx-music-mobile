@@ -12,47 +12,15 @@ import {
 import themeState from '@/store/theme/state'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
-import { windowSizeTools } from '@/utils/windowSizeTools'
+import { windowSizeTools, isOuterFullScreen } from '@/utils/windowSizeTools'
+import { openFlipPlayDetail } from '@/utils/nativeModules/utils'
 import { type ListInfoItem } from '@/store/songlist/state'
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
 
 export async function pushHomeScreen() {
-  /*
-    Navigation.setDefaultOptions({
-      topBar: {
-        background: {
-          color: '#039893',
-        },
-        title: {
-          color: 'white',
-        },
-        backButton: {
-          title: '', // Remove previous screen name from back button
-          color: 'white',
-        },
-        buttonColor: 'white',
-      },
-      statusBar: {
-        style: 'light',
-      },
-      layout: {
-        orientation: ['portrait'],
-      },
-      bottomTabs: {
-        titleDisplayMode: 'alwaysShow',
-      },
-      bottomTab: {
-        textColor: 'gray',
-        selectedTextColor: 'black',
-        iconColor: 'gray',
-        selectedIconColor: 'black',
-      },
-    })
-  */
-
-  const theme = themeState.theme
+ const theme = themeState.theme
   return Navigation.setRoot({
     root: {
       stack: {
@@ -85,7 +53,14 @@ export async function pushHomeScreen() {
     },
   })
 }
-export function pushPlayDetailScreen(componentId: string, skipAnimation = false) {
+export function pushPlayDetailScreen(componentId: string, skipAnimation = false, forceOuter?: boolean) {
+  // 外屏全屏时播放页要隐藏系统时钟悬浮层，只能走独立 Activity（见 FlipPlayDetailActivity）。
+  // forceOuter 用于内外屏切换：那一刻窗口尺寸可能还没刷新，不能靠它判断。
+  const outer = forceOuter ?? isOuterFullScreen(windowSizeTools.getSize().width, windowSizeTools.getSize().height)
+  if (outer) {
+    void openFlipPlayDetail()
+    return
+  }
   /*
     Navigation.setDefaultOptions({
       topBar: {

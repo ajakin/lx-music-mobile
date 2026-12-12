@@ -27,10 +27,14 @@
       <property
         android:name="miui.continuity.policy"
         android:value="5" />
-      <!-- 外屏显示方式：0=全屏(需自行处理挖孔区域) 1=贴边(应用区 809x1392) 2=贴边+缩放 -->
+      <!-- 外屏显示方式：0=全屏(铺满 1208，需自行避让挖孔) 1=贴边(应用区 809x1392) 2=贴边+缩放 -->
       <meta-data
         android:name="miui.supportFlipFullScreen"
-        android:value="1" />
+        android:value="0" />
+      <!-- 保留系统外屏悬浮层（时钟/天气小组件），普通页面靠它撑起右侧区域 -->
+      <property
+        android:name="miui.supportFlipWatchOverlayGroupView"
+        android:value="true" />
       <!-- 声明支持尺寸变化（内外屏切换连续性） -->
       <meta-data
         android:name="android.supports_size_changes"
@@ -52,7 +56,10 @@
           android:value="5" />
         <meta-data
           android:name="miui.supportFlipFullScreen"
-          android:value="1" />
+          android:value="0" />
+        <property
+          android:name="miui.supportFlipWatchOverlayGroupView"
+          android:value="true" />
 
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
@@ -116,6 +123,26 @@
           <data android:pathPattern=".*\\..*\\..*\\.lxmc" />
           <data android:pathSuffix=".lxmc" tools:targetApi="s" />
         </intent-filter>
+      </activity>
+
+      <!-- 外屏播放详情页：全屏沉浸，且隐藏系统时钟悬浮层。
+           时钟层开关是 Activity 级声明、只在启动时读取一次，所以播放页必须独立成 Activity，
+           才能做到「列表页有钟、播放页无钟」。 -->
+      <activity
+        android:name=".FlipPlayDetailActivity"
+        android:exported="false"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
+        android:launchMode="singleTop"
+        android:theme="@style/AppTheme">
+        <property
+          android:name="miui.continuity.policy"
+          android:value="5" />
+        <meta-data
+          android:name="miui.supportFlipFullScreen"
+          android:value="0" />
+        <property
+          android:name="miui.supportFlipWatchOverlayGroupView"
+          android:value="false" />
       </activity>
 
       <!-- Define a FileProvider for API24+ -->

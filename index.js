@@ -3,6 +3,7 @@
  */
 import './shim'
 import './src/app'
+import './src/standalone/FlipPlayDetailRoot'
 // import './test'
 // import '@/utils/errorHandle'
 // import { Navigation } from 'react-native-navigation'

@@ -12,15 +12,82 @@ export const getWindowSize = async() => {
   })
 }
 
+/**
+ * 折叠屏外屏（MIX Flip 2）的尺寸模型。
+ *
+ * 物理 1208x1392，520dpi / density 3.25，即 372x428dp。
+ * 打开 miui.supportFlipFullScreen=0 后窗口铺满整屏，但屏幕右下角有摄像头模组，
+ * 系统 DisplayCutout 给出的安全边距是 right=398px（约 122dp）。
+ *
+ * 因此同时维护两种尺寸：
+ * - size / fullSize：整屏 372x428dp，用于铺背景、氛围光
+ * - insets：摄像头遮挡边距，getSafeContentSize() 给出内容安全宽度（约 250dp）
+ */
+export interface ScreenInsets {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+/** 摄像头孔洞矩形（dp，屏幕坐标系）。保留是为了需要精确避让时能拿到孔洞位置。 */
+export interface CameraRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+// 判定为外屏的条件：短边 >= 320dp（正常手机最小宽度）且长边明显偏短
+const OUTER_SCREEN_MAX_HEIGHT_DP = 500
+
+/** 判定是否为折叠屏外屏（例如 MIX Flip 2 合盖后的 372x428dp） */
+export const isOuterFullScreen = (width: number, height: number) => {
+  const short = Math.min(width, height)
+  const long = Math.max(width, height)
+  return short >= 320 && long <= OUTER_SCREEN_MAX_HEIGHT_DP
+}
+
+/**
+ * 返回当前屏幕可安全排布内容的区域（dp）。
+ *
+ * 外屏全屏时右侧是摄像头模组，内容压上去会被物理遮挡，这里扣掉遮挡宽度。
+ * 普通页面用它做布局；播放详情页可以让背景铺满整屏，只在排版时避让。
+ */
+export const getSafeContentSize = (width: number, height: number) => {
+  const insetRight = windowSizeTools.insets.right
+  if (!insetRight || !isOuterFullScreen(width, height)) return { width, height, insetRight: 0 }
+  return { width: Math.max(width - insetRight, 1), height, insetRight }
+}
+
+const emptyInsets: ScreenInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+const emptyCamera: CameraRect = { left: 0, top: 0, right: 0, bottom: 0 }
+const noopListeners: SizeHandler[] = []
+
 export const windowSizeTools = {
   size: {
     width: 0,
     height: 0,
   },
+  fullSize: {
+    width: 0,
+    height: 0,
+  },
+  insets: emptyInsets,
+  camera: emptyCamera,
   version: 0,
-  listeners: [] as SizeHandler[],
+  listeners: noopListeners,
   getSize() {
     return this.size
+  },
+  getFullSize() {
+    return this.fullSize
+  },
+  getInsets() {
+    return this.insets
+  },
+  getCamera() {
+    return this.camera
   },
   getVersion() {
     return this.version
@@ -33,20 +100,11 @@ export const windowSizeTools = {
     }
   },
   async init() {
-    // Dimensions.addEventListener('change', () => {
-    //   void getWindowSize().then((size) => {
-    //     if (!size.width) return
-    //     const scale = Dimensions.get('screen').scale
-    //     size.width = Math.round(size.width / scale)
-    //     size.height = Math.round(size.height / scale) + (StatusBar.currentHeight ?? 0)
-    //     this.size = size
-    //     for (const handler of this.listeners) handler(size)
-    //   })
-    // })
     const size = await getWindowSize()
     // log.info('win size', size)
     if (size.width) {
       this.size = size
+      this.fullSize = { ...size }
     } else {
       const window = Dimensions.get('window')
       // log.info('Dimensions window size', window)
@@ -54,15 +112,28 @@ export const windowSizeTools = {
         width: Math.round(window.width),
         height: Math.round(window.height) + (StatusBar.currentHeight ?? 0),
       }
+      this.fullSize = { ...this.size }
     }
     this.version++
     // console.log('init windowSizeTools')
     return size
   },
-  setWindowSize(width: number, height: number) {
+  setWindowSize(width: number, height: number, full?: { width: number, height: number }, insets?: ScreenInsets, camera?: CameraRect) {
     this.size = {
       width: Math.round(width),
       height: Math.round(height),
+    }
+    this.fullSize = full
+      ? { width: Math.round(full.width), height: Math.round(full.height) }
+      : { ...this.size }
+    if (insets) this.insets = insets
+    if (camera) {
+      this.camera = {
+        left: Math.round(camera.left),
+        top: Math.round(camera.top),
+        right: Math.round(camera.right),
+        bottom: Math.round(camera.bottom),
+      }
     }
     this.version++
     for (const handler of this.listeners) handler(this.size)
