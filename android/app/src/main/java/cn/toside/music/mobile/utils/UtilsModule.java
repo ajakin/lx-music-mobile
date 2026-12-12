@@ -400,13 +400,20 @@ public class UtilsModule extends ReactContextBaseJavaModule {
           cutoutRight = cutout.getSafeInsetRight();
           cutoutBottom = cutout.getSafeInsetBottom();
           try {
+            // getBoundingRects() 返回的是按边排列的四个槽位（上、下、左、右），
+            // 没孔洞的那一边是空矩形 Rect(0,0,0,0)。外屏的孔在右侧，
+            // 所以真正的孔洞在第 3 个（右侧槽位），不能直接取 get(0)。
             java.util.List<Rect> rects = cutout.getBoundingRects();
-            if (rects != null && !rects.isEmpty()) {
-              Rect first = rects.get(0);
-              camLeft = first.left;
-              camTop = first.top;
-              camRight = first.right;
-              camBottom = first.bottom;
+            if (rects != null) {
+              for (Rect rect : rects) {
+                if (rect.width() > 0 && rect.height() > 0) {
+                  camLeft = rect.left;
+                  camTop = rect.top;
+                  camRight = rect.right;
+                  camBottom = rect.bottom;
+                  break;
+                }
+              }
             }
           } catch (Throwable ignored) {
           }
