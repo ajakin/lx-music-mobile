@@ -13,6 +13,9 @@ export const BG_IMAGES = {
   'landingMoon.png': require('./images/landingMoon2.png') as ImageSourcePropType,
   'myzcbg.jpg': require('./images/myzcbg.jpg') as ImageSourcePropType,
   'xnkl.png': require('./images/xnkl.png') as ImageSourcePropType,
+  'jimeng_sunset.png': require('./images/jimeng_sunset.png') as ImageSourcePropType,
+  'jimeng_lime.png': require('./images/jimeng_lime.png') as ImageSourcePropType,
+  'jimeng_aurora.png': require('./images/jimeng_aurora.png') as ImageSourcePropType,
 } as const
 
 
@@ -68,6 +71,11 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     theme.config.extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
   }
 
+  // 内容底色 / 底部导航栏默认取主色最亮档（亮色主题≈纯白、暗色主题≈近黑）。
+  // 渐变背景类主题需要它带上一点自己的色相，否则导航栏会在彩色页面上戳出一条白边，
+  // 所以允许主题在 extInfo 里显式指定；没指定就沿用派生值。
+  const contentBg = (theme.config.extInfo as unknown as Record<string, string | undefined>)['c-content-background']
+
   return {
     id: theme.id,
     name: theme.name,
@@ -90,7 +98,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'c-button-background-hover': theme.config.themeColors['c-primary-light-300-alpha-600'],
     'c-button-background-active': theme.config.themeColors['c-primary-light-100-alpha-600'],
     'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
-    'c-content-background': theme.config.themeColors['c-primary-light-1000'],
+    'c-content-background': contentBg || theme.config.themeColors['c-primary-light-1000'],
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
     'bg-image': bgImg,
   } as const

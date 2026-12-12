@@ -295,6 +295,70 @@ const defaultThemes = [
       'c-badge-tertiary': 'var(c-primary-light-100)',
     },
   },
+  // ── 以下三套取自吉梦便签的双主题色板（紫粉日落 / 青柠夏日 / 暗夜极光）──
+  {
+    id: 'jimeng_sunset',
+    name: '紫粉日落',
+    isDark: false,
+    config: {
+      primary: 'rgb(94, 58, 140)',
+      font: 'rgb(58, 36, 64)',
+      'c-app-background': 'rgba(255, 255, 255, 0.00)',
+      // 内容层底色必须接近全透明，否则会把背景图的三色渐变糊掉
+      'c-main-background': 'rgba(255, 255, 255, 0.00)',
+      'bg-image': 'jimeng_sunset.png',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+      // 底部导航栏 / 弹窗底色：取背景图底部区域的实际颜色，保证和天幕无缝
+      'c-content-background': '#FBEEE8',
+
+      'c-badge-primary': 'var(c-primary)',
+      'c-badge-secondary': '#e8749a',
+      'c-badge-tertiary': '#ff9e80',
+    },
+  },
+  {
+    id: 'jimeng_lime',
+    name: '青柠夏日',
+    isDark: false,
+    config: {
+      primary: 'rgb(27, 127, 121)',
+      font: 'rgb(33, 69, 63)',
+      'c-app-background': 'rgba(255, 255, 255, 0.00)',
+      // 内容层底色必须接近全透明，否则会把背景图的三色渐变糊掉
+      'c-main-background': 'rgba(255, 255, 255, 0.00)',
+      'bg-image': 'jimeng_lime.png',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+      // 底部导航栏 / 弹窗底色：取背景图底部区域的实际颜色
+      'c-content-background': '#F1F9E2',
+
+      'c-badge-primary': 'var(c-primary)',
+      'c-badge-secondary': '#7bc74d',
+      'c-badge-tertiary': '#ffc845',
+    },
+  },
+  {
+    id: 'jimeng_aurora',
+    name: '暗夜极光',
+    isDark: true,
+    config: {
+      primary: 'rgb(167, 139, 250)',
+      font: 'rgb(236, 234, 247)',
+      'c-app-background': 'rgba(0, 0, 0, 0)',
+      // 暗色主题同样要留出背景图的极光色，只压一点点暗保证白字可读
+      'c-main-background': 'rgba(12, 16, 40, 0.12)',
+      'bg-image': 'jimeng_aurora.png',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+      // 底部导航栏 / 弹窗底色：取背景图底部的深紫实色，别用近黑把极光切断
+      'c-content-background': '#30214D',
+
+      'c-badge-primary': 'var(c-primary)',
+      'c-badge-secondary': '#5eead4',
+      'c-badge-tertiary': '#fbbf77',
+    },
+  },
 ]
 
 const themes = defaultThemes.map(({ config: { primary, font, ...extInfo }, ...themeInfo }) => {
