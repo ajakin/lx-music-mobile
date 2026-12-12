@@ -17,9 +17,13 @@ export const windowSizeTools = {
     width: 0,
     height: 0,
   },
+  version: 0,
   listeners: [] as SizeHandler[],
   getSize() {
     return this.size
+  },
+  getVersion() {
+    return this.version
   },
   onSizeChanged(handler: SizeHandler) {
     this.listeners.push(handler)
@@ -51,6 +55,7 @@ export const windowSizeTools = {
         height: Math.round(window.height) + (StatusBar.currentHeight ?? 0),
       }
     }
+    this.version++
     // console.log('init windowSizeTools')
     return size
   },
@@ -59,6 +64,7 @@ export const windowSizeTools = {
       width: Math.round(width),
       height: Math.round(height),
     }
+    this.version++
     for (const handler of this.listeners) handler(this.size)
   },
 }

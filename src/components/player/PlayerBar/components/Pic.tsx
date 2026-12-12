@@ -9,16 +9,6 @@ import Image from '@/components/common/Image'
 import { useCallback } from 'react'
 import { setLoadErrorPicUrl, setMusicInfo } from '@/core/player/playInfo'
 
-const PIC_HEIGHT = scaleSizeH(46)
-
-const styles = StyleSheet.create({
-  image: {
-    width: PIC_HEIGHT,
-    height: PIC_HEIGHT,
-    borderRadius: 2,
-  },
-})
-
 export default ({ isHome }: { isHome: boolean }) => {
   const musicInfo = usePlayerMusicInfo()
   const handlePress = () => {
@@ -44,9 +34,11 @@ export default ({ isHome }: { isHome: boolean }) => {
     })
   }, [])
 
+  const picHeight = scaleSizeH(46)
+
   return (
     <TouchableOpacity onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Image url={musicInfo.pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={styles.image} onError={handleError} />
+      <Image url={musicInfo.pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={{ width: picHeight, height: picHeight, borderRadius: 2 }} onError={handleError} />
     </TouchableOpacity>
   )
 }

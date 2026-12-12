@@ -514,12 +514,33 @@ export const trasformeStyle = <T extends Style>(styles: T): T => {
 }
 
 export const createStyle = <T extends StyleSheet.NamedStyles<T>>(styles: T | StyleSheet.NamedStyles<T>): T => {
-  const newStyle: Record<string, Style> = { ...styles }
-  for (const [n, s] of Object.entries(newStyle)) {
-    newStyle[n] = trasformeStyle(s)
+  let cachedVersion = -1
+  let compiled: T
+
+  const getCompiled = () => {
+    const currentVersion = windowSizeTools.getVersion()
+    if (cachedVersion !== currentVersion) {
+      const newStyle: Record<string, Style> = { ...styles }
+      for (const [n, s] of Object.entries(newStyle)) {
+        newStyle[n] = trasformeStyle(s)
+      }
+      // @ts-expect-error
+      compiled = StyleSheet.create(newStyle as StyleSheet.NamedStyles<T>)
+      cachedVersion = currentVersion
+    }
+    return compiled
   }
-  // @ts-expect-error
-  return StyleSheet.create(newStyle as StyleSheet.NamedStyles<T>)
+
+  const proxy = {} as T
+  for (const key of Object.keys(styles)) {
+    Object.defineProperty(proxy, key, {
+      enumerable: true,
+      get() {
+        return getCompiled()[key as keyof T]
+      },
+    })
+  }
+  return proxy
 }
 
 export const isHorizontalMode = (width: number, height: number): boolean => {

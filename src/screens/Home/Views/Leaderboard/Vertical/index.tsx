@@ -18,9 +18,6 @@ import { COMPONENT_IDS } from '@/config/constant'
 import { handleCollect, handlePlay } from '../listAction'
 import boardState from '@/store/leaderboard/state'
 
-
-const MAX_WIDTH = scaleSizeW(200)
-
 export default () => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
@@ -125,7 +122,7 @@ export default () => {
       visibleNavNames={[COMPONENT_IDS.home]}
       // drawerWidth={width}
       widthPercentage={0.82}
-      widthPercentageMax={MAX_WIDTH}
+      widthPercentageMax={scaleSizeW(200)}
       drawerPosition={settingState.setting['common.drawerLayoutPosition']}
       renderNavigationView={navigationView}
       drawerBackgroundColor={theme['c-content-background']}

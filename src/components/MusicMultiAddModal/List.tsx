@@ -21,8 +21,6 @@ const styles = createStyle({
     // backgroundColor: 'rgba(0,0,0,0.2)'
   },
 })
-const MIN_WIDTH = scaleSizeW(140)
-const PADDING = styles.list.paddingLeft + styles.list.paddingRight
 
 const EditListItem = ({ itemWidth }: {
   itemWidth: number
@@ -55,8 +53,8 @@ export default ({ listId, onPress }: {
   const windowSize = useWindowSize()
   const allList = useMyList().filter(l => l.id != listId)
   const itemWidth = useMemo(() => {
-    let w = Math.floor(windowSize.width * 0.9 - PADDING)
-    let n = Math.floor(w / MIN_WIDTH)
+    let w = Math.floor(windowSize.width * 0.9 - (styles.list.paddingLeft + styles.list.paddingRight))
+    let n = Math.floor(w / scaleSizeW(140))
     if (n > 10) n = 10
     return Math.floor((w - 1) / n)
   }, [windowSize])

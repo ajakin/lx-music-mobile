@@ -15,8 +15,6 @@ export interface SelectInfo {
 }
 const initSelectInfo = {}
 
-const menuItemWidth = scaleSizeW(110)
-
 
 export interface ListMenuProps {
   onNew: (position: number) => void
@@ -145,7 +143,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
           ref={menuRef}
           menus={menus}
           onPress={handleMenuPress}
-          width={menuItemWidth}
+          width={scaleSizeW(110)}
         />
       : null
   )

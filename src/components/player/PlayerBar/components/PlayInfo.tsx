@@ -15,9 +15,6 @@ import { useSettingValue } from '@/store/setting/hook'
 
 const FONT_SIZE = 13
 const PADDING_TOP_RAW = 1.8
-const PADDING_TOP = Math.round(scaleSizeWR(PADDING_TOP_RAW))
-const MARGIN_TOP = Math.round(scaleSizeH(2))
-const PADDING_TOP_PROGRESS = PADDING_TOP + MARGIN_TOP
 
 const PlayTimeCurrent = ({ timeStr }: { timeStr: string }) => {
   const theme = useTheme()
@@ -41,8 +38,17 @@ export default ({ isHome }: { isHome: boolean }) => {
     if (isHome) setAutoUpdate(visible)
   }, [isHome]))
 
+  const paddingTop = Math.round(scaleSizeWR(PADDING_TOP_RAW))
+  const marginTop = Math.round(scaleSizeH(2))
+  const paddingTopProgress = paddingTop + marginTop
+
   return (
-    <View style={stylesRaw.container}>
+    <View style={{
+      ...stylesRaw.container,
+      maxHeight: scaleSizeH(32),
+      paddingTop,
+      paddingHorizontal: scaleSizeW(3),
+    }}>
       {/* <MusicName /> */}
       <View style={styles.status}>
         <Status autoUpdate={autoUpdate} />
@@ -52,11 +58,11 @@ export default ({ isHome }: { isHome: boolean }) => {
         <Text size={FONT_SIZE} color={theme['c-500']}> / </Text>
         <PlayTimeMax timeStr={maxPlayTimeStr} />
       </View>
-      <View style={[StyleSheet.absoluteFill, stylesRaw.progress]}>
+      <View style={[StyleSheet.absoluteFill, stylesRaw.progress, { marginBottom: marginTop }]}>
         {
           allowProgressBarSeek
-            ? <Progress progress={progress} duration={maxPlayTime} buffered={buffered} paddingTop={PADDING_TOP_PROGRESS} />
-            : <ProgressPlain progress={progress} duration={maxPlayTime} buffered={buffered} paddingTop={PADDING_TOP_PROGRESS} />
+            ? <Progress progress={progress} duration={maxPlayTime} buffered={buffered} paddingTop={paddingTopProgress} />
+            : <ProgressPlain progress={progress} duration={maxPlayTime} buffered={buffered} paddingTop={paddingTopProgress} />
         }
       </View>
     </View>
@@ -96,19 +102,13 @@ const styles = createStyle({
 
 const stylesRaw = StyleSheet.create({
   container: {
-    // height: 16,
-    maxHeight: scaleSizeH(32),
     flexGrow: 1,
     flexShrink: 0,
-    paddingTop: PADDING_TOP,
-    paddingHorizontal: scaleSizeW(3),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   progress: {
-    // paddingVertical: 2,
-    marginBottom: MARGIN_TOP,
     zIndex: 100,
   },
 })

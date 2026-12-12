@@ -8,8 +8,6 @@ import { COMPONENT_IDS } from '@/config/constant'
 import { scaleSizeW } from '@/utils/pixelRatio'
 import type { InitState as CommonState } from '@/store/common/state'
 
-const MAX_WIDTH = scaleSizeW(560)
-
 export default () => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
@@ -46,7 +44,7 @@ export default () => {
       ref={drawer}
       visibleNavNames={[COMPONENT_IDS.home]}
       widthPercentage={0.8}
-      widthPercentageMax={MAX_WIDTH}
+      widthPercentageMax={scaleSizeW(560)}
       drawerPosition={settingState.setting['common.drawerLayoutPosition']}
       renderNavigationView={navigationView}
       drawerBackgroundColor={theme['c-content-background']}

@@ -16,7 +16,6 @@ import CommentText from './CommentText'
 const defaultUser = require('@/resources/images/defaultUser.jpg')
 
 const GAP = 12
-const avatarWidth = scaleSizeW(36)
 
 const CommentFloor = memo(({ comment, isLast }: {
   comment: Comment
@@ -65,7 +64,7 @@ const CommentFloor = memo(({ comment, isLast }: {
           <Image
             url={comment.avatar && !isAvatarError ? comment.avatar : defaultUser}
             onError={handleAvatarError}
-            style={stylesRaw.avatar} />
+            style={{ height: scaleSizeW(36), width: scaleSizeW(36), borderRadius: 4 }} />
         </View>
         <View style={styles.right}>
           <View style={styles.info}>
@@ -149,14 +148,6 @@ const styles = createStyle({
     borderTopWidth: BorderWidths.normal,
     // backgroundColor: 'rgba(0,0,0,0.1)',
     borderStyle: 'dashed',
-  },
-})
-
-const stylesRaw = StyleSheet.create({
-  avatar: {
-    height: avatarWidth,
-    width: avatarWidth,
-    borderRadius: 4,
   },
 })
 

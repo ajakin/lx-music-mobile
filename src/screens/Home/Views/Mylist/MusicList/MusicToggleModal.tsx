@@ -20,7 +20,6 @@ import { addTempPlayList } from '@/core/player/tempPlayList'
 import { playNext } from '@/core/player/player'
 
 type FlatListProps = _FlatListProps<LX.Music.MusicInfoOnline>
-const ITEM_HEIGHT = scaleSizeH(56)
 
 
 const Tabs = <T extends LX.OnlineSource>({ list, source, onChangeSource }: {
@@ -80,7 +79,7 @@ const ListItem = memo(({ info, onPlay, onOpenDetail }: {
   const theme = useTheme()
 
   return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT }} onStartShouldSetResponder={() => true}>
+    <View style={{ ...styles.listItem, height: scaleSizeH(56) }} onStartShouldSetResponder={() => true}>
       {/* <View style={styles.listItemLabel}>
         <Text style={styles.sn} size={13} color={theme['c-300']}>{info.index + 1}</Text>
       </View> */}
@@ -142,7 +141,8 @@ const List = ({ source, lists, onPlay }: {
   }, [onPlay, openDetail])
   const getkey = useCallback<NonNullable<FlatListProps['keyExtractor']>>(item => item.id, [])
   const getItemLayout = useCallback<NonNullable<FlatListProps['getItemLayout']>>((data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
+    const itemHeight = scaleSizeH(56)
+    return { length: itemHeight, offset: itemHeight * index, index }
   }, [])
 
   return (

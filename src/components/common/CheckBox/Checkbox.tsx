@@ -37,7 +37,6 @@ export interface Props {
 }
 
 const ANIMATION_DURATION = 200
-const PADDING = scaleSizeW(4)
 
 /**
  * Checkboxes allow the selection of multiple options from a set.
@@ -89,7 +88,7 @@ const Checkbox = ({
       accessibilityRole="checkbox"
       accessibilityState={{ disabled, checked }}
       accessibilityLiveRegion="polite"
-      style={{ ...styles.container, padding: PADDING, marginLeft: -PADDING }}
+      style={{ ...styles.container, padding: scaleSizeW(4), marginLeft: -scaleSizeW(4) }}
     >
       <Icon
         allowFontScaling={false}

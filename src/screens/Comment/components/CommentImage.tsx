@@ -7,8 +7,6 @@ import { scaleSizeH } from '@/utils/pixelRatio'
 import { BorderWidths } from '@/theme'
 import { useTheme } from '@/store/theme/hook'
 
-const MAX_IMAGE_HEIGHT = scaleSizeH(260)
-
 
 export default ({ url, maxWidth }: { url: string, maxWidth: number }) => {
   const [show, setShow] = useState(false)
@@ -16,6 +14,7 @@ export default ({ url, maxWidth }: { url: string, maxWidth: number }) => {
   const theme = useTheme()
 
   useEffect(() => {
+    const maxImageHeight = scaleSizeH(260)
     getSize(url, (realWidth, realHeight) => {
       let w = 0
       let h = 0
@@ -29,13 +28,13 @@ export default ({ url, maxWidth }: { url: string, maxWidth: number }) => {
           w = maxWidth
           h = realHeight * (w / realWidth)
 
-          if (MAX_IMAGE_HEIGHT && h > MAX_IMAGE_HEIGHT) {
-            w = realWidth * (MAX_IMAGE_HEIGHT / realHeight)
-            h = MAX_IMAGE_HEIGHT
+          if (maxImageHeight && h > maxImageHeight) {
+            w = realWidth * (maxImageHeight / realHeight)
+            h = maxImageHeight
           }
-        } else if (MAX_IMAGE_HEIGHT && realHeight > MAX_IMAGE_HEIGHT) {
+        } else if (maxImageHeight && realHeight > maxImageHeight) {
           w = realWidth * (h / realHeight)
-          h = MAX_IMAGE_HEIGHT
+          h = maxImageHeight
         }
       }
       setWH({ width: w || realWidth, height: h || realHeight })

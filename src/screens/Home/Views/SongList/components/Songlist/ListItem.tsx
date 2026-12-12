@@ -8,7 +8,6 @@ import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
 
-const gap = scaleSizeW(15)
 export default memo(({ item, index, width, showSource, onPress }: {
   item: ListInfoItem
   index: number
@@ -17,7 +16,7 @@ export default memo(({ item, index, width, showSource, onPress }: {
   onPress: (item: ListInfoItem, index: number) => void
 }) => {
   const theme = useTheme()
-  const itemWidth = width - gap
+  const itemWidth = width - scaleSizeW(15)
   const handlePress = () => {
     onPress(item, index)
   }

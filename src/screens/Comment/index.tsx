@@ -18,8 +18,6 @@ import { BorderWidths } from '@/theme'
 
 type ActiveId = 'hot' | 'new'
 
-const BAR_HEIGHT = scaleSizeH(34)
-
 const HeaderItem = ({ id, label, isActive, onPress }: {
   id: ActiveId
   label: string
@@ -128,14 +126,15 @@ export default memo(({ componentId }: {
   }, [])
 
   const commentComponent = useMemo(() => {
+    const barHeight = scaleSizeH(34)
     return (
       <View style={styles.container}>
-        <View style={{ ...styles.tabHeader, borderBottomColor: theme['c-border-background'], height: BAR_HEIGHT }}>
+        <View style={{ ...styles.tabHeader, borderBottomColor: theme['c-border-background'], height: barHeight }}>
           <View style={styles.left}>
             {tabs.map(({ id, label }) => <HeaderItem id={id} label={label} key={id} isActive={activeId == id} onPress={toggleTab} />)}
           </View>
           <View>
-            <TouchableOpacity onPress={refreshComment} style={{ ...styles.btn, width: BAR_HEIGHT }}>
+            <TouchableOpacity onPress={refreshComment} style={{ ...styles.btn, width: barHeight }}>
               <Icon name="available_updates" size={20} color={theme['c-600']} />
             </TouchableOpacity>
           </View>

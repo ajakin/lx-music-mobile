@@ -19,14 +19,41 @@
       android:icon="@mipmap/ic_launcher"
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
+      android:resizeableActivity="true"
       android:theme="@style/AppTheme"
       tools:targetApi="n">
+
+      <!-- 小米 MIX Flip 系列外屏适配：不为 5 时 Activity 无法在外屏加载 -->
+      <property
+        android:name="miui.continuity.policy"
+        android:value="5" />
+      <!-- 外屏显示方式：0=全屏(需自行处理挖孔区域) 1=贴边(应用区 809x1392) 2=贴边+缩放 -->
+      <meta-data
+        android:name="miui.supportFlipFullScreen"
+        android:value="1" />
+      <!-- 声明支持尺寸变化（内外屏切换连续性） -->
+      <meta-data
+        android:name="android.supports_size_changes"
+        android:value="true" />
+      <meta-data
+        android:name="miui.supportAppContinuity"
+        android:value="true" />
+
       <activity
         android:name=".MainActivity"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
         android:exported="true">
+
+        <!-- 小米 MIX Flip 系列外屏适配（activity 级保底，与 application 级一致） -->
+        <property
+          android:name="miui.continuity.policy"
+          android:value="5" />
+        <meta-data
+          android:name="miui.supportFlipFullScreen"
+          android:value="1" />
+
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

@@ -9,9 +9,6 @@ import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
 import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 
-const menuItemHeight = scaleSizeH(40)
-const menuItemWidth = scaleSizeW(100)
-
 export interface Position { w: number, h: number, x: number, y: number, menuWidth?: number, menuHeight?: number }
 export interface MenuSize { width?: number, height?: number }
 export type Menus = Readonly<Array<{ action: string, label: string, disabled?: boolean }>>
@@ -81,8 +78,8 @@ const Menu = ({
 
   const menuItemStyle = useMemo(() => {
     return {
-      width: width ?? menuSize.width ?? menuItemWidth,
-      height: height ?? menuSize.height ?? menuItemHeight,
+      width: width ?? menuSize.width ?? scaleSizeW(100),
+      height: height ?? menuSize.height ?? scaleSizeH(40),
     }
   }, [menuSize, width, height])
 

@@ -13,10 +13,6 @@ import Text from '@/components/common/Text'
 
 type FlatListType = FlatListProps<ListInfoItem>
 
-// const MAX_WIDTH = scaleSizeW(110)
-const MIN_WIDTH = scaleSizeW(110)
-const GAP = scaleSizeW(20)
-
 export interface ListProps {
   onRefresh: () => void
   onLoadMore: () => void
@@ -112,14 +108,16 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
   // console.log(Math.trunc(width * 0.125), itemWidth)
   // console.log(itemWidth, MIN_WIDTH, GAP, width)
   const rowInfo = useMemo(() => {
-    let w = width - GAP
-    let n = width / (MIN_WIDTH + GAP)
+    const minWidth = scaleSizeW(110)
+    const gap = scaleSizeW(20)
+    let w = width - gap
+    let n = width / (minWidth + gap)
     if (n > 10) n = 10
     let computedItemWidth = Math.floor(w / n)
     const num = Math.max(Math.floor(width / computedItemWidth), 2)
     return {
       num,
-      width: (width - GAP) / num,
+      width: (width - gap) / num,
     }
   }, [width])
   // console.log(rowNum)

@@ -13,23 +13,22 @@ import { scaleSizeH } from '@/utils/pixelRatio'
 import commonState from '@/store/common/state'
 import { useStatusbarHeight } from '@/store/common/hook'
 
-const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
-
 export default memo(({ musicInfo }: {
   musicInfo: LX.Music.MusicInfo
 }) => {
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
+  const headerHeight = scaleSizeH(_HEADER_HEIGHT)
 
   const back = () => {
     void pop(commonState.componentIds.comment!)
   }
 
   return (
-    <View style={{ height: HEADER_HEIGHT + statusBarHeight, paddingTop: statusBarHeight }}>
+    <View style={{ height: headerHeight + statusBarHeight, paddingTop: statusBarHeight }}>
       <StatusBar />
       <View style={{ ...styles.container }}>
-        <TouchableOpacity onPress={back} style={{ ...styles.button, width: HEADER_HEIGHT }}>
+        <TouchableOpacity onPress={back} style={{ ...styles.button, width: headerHeight }}>
           <Icon name="chevron-left" size={18} />
         </TouchableOpacity>
         <Text numberOfLines={1} size={16} style={styles.title}>{t('comment_title', { name: musicInfo.name, singer: musicInfo.singer })}</Text>

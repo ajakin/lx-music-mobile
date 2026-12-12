@@ -1,5 +1,5 @@
 import { memo, useCallback, useRef, useEffect } from 'react'
-import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions } from 'react-native'
+import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions, AppState, type AppStateStatus } from 'react-native'
 import commonState from '@/store/common/state'
 import settingState from '@/store/setting/state'
 import { setStatusbarHeight } from '@/core/common'
@@ -15,40 +15,72 @@ const getStatusbarHeight = (winHeight: number, layoutHeight: number) => {
 }
 
 export default memo(() => {
+  const viewRef = useRef<View>(null)
   const currentHeightRef = useRef(commonState.statusbarHeight)
-  const sizeRef = useRef([0, 0])
-  const dimensionsChangedRef = useRef(true)
-  const handleLayout = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent | { nativeEvent: { layout: { width: number, height: number } } }) => {
-    // console.log('handleLayout')
-    if (!dimensionsChangedRef.current) return
-    void getWindowSize().then(size => {
-      dimensionsChangedRef.current = false
-      // console.log(layout, size)
-      sizeRef.current = [size.height, layout.height]
-      const height = getStatusbarHeight(size.height, layout.height)
+  const sizeRef = useRef<[number, number]>([0, 0])
+  const lastLayoutRef = useRef<{ width: number, height: number } | null>(null)
 
-      if (currentHeightRef.current != height) {
-        currentHeightRef.current = height
-        setStatusbarHeight(height)
+  const applySize = useCallback((width: number, height: number) => {
+    const w = Math.round(width)
+    const h = Math.round(height)
+    if (!w || !h) return
+    if (sizeRef.current[0] === w && sizeRef.current[1] === h) return
+    sizeRef.current = [w, h]
+    lastLayoutRef.current = { width: w, height: h }
+
+    void getWindowSize().then(size => {
+      const barHeight = getStatusbarHeight(size.height || h, h)
+      if (currentHeightRef.current !== barHeight) {
+        currentHeightRef.current = barHeight
+        setStatusbarHeight(barHeight)
       }
-      // console.log(layout, size)
       const currentSize = windowSizeTools.getSize()
-      if (currentSize.width != layout.width || currentSize.height != layout.height) {
-        windowSizeTools.setWindowSize(layout.width, layout.height)
+      if (currentSize.width !== w || currentSize.height !== h) {
+        windowSizeTools.setWindowSize(w, h)
       }
     })
   }, [])
+
+  const handleLayout = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    applySize(layout.width, layout.height)
+  }, [applySize])
+
+  // 折叠屏内外屏接力时 onLayout 可能不会触发（root view 未被重新布局），
+  // 用 measureInWindow 主动测量兜底，尺寸语义与 onLayout 一致。
+  const measureNow = useCallback(() => {
+    viewRef.current?.measureInWindow((_x, _y, width, height) => {
+      applySize(width, height)
+    })
+  }, [applySize])
+
   useEffect(() => {
-    // let timeout: NodeJS.Timeout | null = null
-    const subscription = Dimensions.addEventListener('change', () => {
-      dimensionsChangedRef.current = true
-      // if (timeout) clearTimeout(timeout)
-      // timeout = setTimeout(() => {
-      //   timeout = null
-      //   viewRef.current?.measureInWindow((x, y, width, height) => {
-      //     handleLayout({ nativeEvent: { layout: { width, height } } })
-      //   })
-      // }, 100)
+    let timer: ReturnType<typeof setInterval> | null = null
+    const startPolling = () => {
+      if (timer) return
+      timer = setInterval(measureNow, 600)
+    }
+    const stopPolling = () => {
+      if (!timer) return
+      clearInterval(timer)
+      timer = null
+    }
+    measureNow()
+    startPolling()
+
+    const appStateSub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      if (state === 'active') {
+        measureNow()
+        startPolling()
+      } else {
+        stopPolling()
+      }
+    })
+
+    const dimensionsSub = Dimensions.addEventListener('change', () => {
+      // 接力后布局可能晚几帧才稳定，多次采样
+      measureNow()
+      setTimeout(measureNow, 120)
+      setTimeout(measureNow, 400)
     })
 
     const handleSettingUpdate = (keys: Array<keyof LX.AppSetting>) => {
@@ -63,10 +95,11 @@ export default memo(() => {
     global.state_event.on('configUpdated', handleSettingUpdate)
 
     return () => {
-      subscription.remove()
+      stopPolling()
+      appStateSub.remove()
+      dimensionsSub.remove()
       global.state_event.off('configUpdated', handleSettingUpdate)
     }
-  }, [])
-  return (<View style={StyleSheet.absoluteFill} onLayout={handleLayout} />)
+  }, [measureNow])
+  return (<View ref={viewRef} style={StyleSheet.absoluteFill} onLayout={handleLayout} />)
 }, () => true)
-

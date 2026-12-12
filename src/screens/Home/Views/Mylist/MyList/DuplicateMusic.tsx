@@ -15,7 +15,6 @@ import { handleRemove } from '../MusicList/listAction'
 import Button from '@/components/common/Button'
 
 type FlatListProps = _FlatListProps<DuplicateMusicItem>
-const ITEM_HEIGHT = scaleSizeH(56)
 
 const Title = ({ title }: {
   title: string
@@ -50,7 +49,7 @@ const ListItem = memo(({ info, index, onRemove, onPlay, selectedList, onPress }:
   const isSelected = selectedList.includes(info)
 
   return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)' }} onStartShouldSetResponder={() => true}>
+    <View style={{ ...styles.listItem, height: scaleSizeH(56), backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)' }} onStartShouldSetResponder={() => true}>
       {/* <View style={styles.listItemLabel}>
         <Text style={styles.sn} size={13} color={theme['c-300']}>{info.index + 1}</Text>
       </View> */}
@@ -180,7 +179,8 @@ const List = ({ listId }: { listId: string }) => {
   }, [handlePlay, handleRemovePress, handleSelect, selectedList])
   const getkey = useCallback<NonNullable<FlatListProps['keyExtractor']>>(item => item.id, [])
   const getItemLayout = useCallback<NonNullable<FlatListProps['getItemLayout']>>((data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
+    const itemHeight = scaleSizeH(56)
+    return { length: itemHeight, offset: itemHeight * index, index }
   }, [])
 
   return (

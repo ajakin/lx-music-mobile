@@ -13,8 +13,6 @@ import { useListInfo } from './state'
 import { useAnimateOnecNumber } from '@/utils/hooks/useAnimateNumber'
 import { useStatusbarHeight } from '@/store/common/hook'
 
-const IMAGE_WIDTH = scaleSizeW(70)
-
 const CountText = memo(({ count }: { count: string }) => {
   const [animFade] = useAnimateOnecNumber(0, 1, 250, false)
   const [animTranslateY] = useAnimateOnecNumber(10, 0, 250, false)
@@ -47,8 +45,9 @@ const Pic = ({ componentId, playCount, imgUrl }: {
     setAnimated(true)
   })
 
+  const imageWidth = scaleSizeW(70)
   return (
-    <View style={{ ...styles.listItemImg, width: IMAGE_WIDTH, height: IMAGE_WIDTH }}>
+    <View style={{ ...styles.listItemImg, width: imageWidth, height: imageWidth }}>
       <Image nativeID={`${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`} url={pic} style={{ flex: 1, borderRadius: 4 }} />
       {
         playCount && animated ? <CountText count={playCount} /> : null
