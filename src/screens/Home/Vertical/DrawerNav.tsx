@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import { useI18n } from '@/lang'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
@@ -57,14 +57,26 @@ const styles = createStyle({
   },
 })
 
-const Header = () => {
+const Header = ({ width }: { width: number }) => {
   const theme = useTheme()
   const statusBarHeight = useStatusbarHeight()
+  /* 抽屉宽度随屏幕变：内屏上限 300dp，外屏只有约 175dp（内容宽的 70%）。
+   * logo 与外屏文字原来都写死 28，窄抽屉里会把标题撑满一整行，看着特别大。
+   * 按设计基准 300dp 等比缩放，下限 0.68（约 19）保证还能看清。
+   * 上下留白一起缩，否则外屏 428dp 的高度里 header 会占掉三成。 */
+  const scale = Math.min(Math.max(width / 300, 0.68), 1)
+  const logoSize = Math.round(28 * scale)
+  const metrics = useMemo(() => ({
+    paddingTop: Math.round(40 * scale),
+    paddingBottom: Math.round(50 * scale),
+    gap: Math.round(16 * scale),
+  }), [scale])
+
   return (
     <View style={{ paddingTop: statusBarHeight, backgroundColor: theme['c-primary-light-700-alpha-500'] }}>
-      <View style={styles.header}>
-        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={28} />
-        <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
+      <View style={{ ...styles.header, paddingTop: metrics.paddingTop, paddingBottom: metrics.paddingBottom }}>
+        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={logoSize} />
+        <Text style={{ ...styles.headerText, marginLeft: metrics.gap }} size={logoSize} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
       </View>
     </View>
   )
@@ -101,6 +113,9 @@ export default memo(() => {
   // console.log('render drawer nav')
   const showBackBtn = useSettingValue('common.showBackBtn')
   const showExitBtn = useSettingValue('common.showExitBtn')
+  /* 抽屉实际宽度由 DrawerLayoutAndroid 决定（内容宽的 70%，上限 300dp），
+   * JS 侧拿不到，用根容器 onLayout 量出来喂给 Header 做等比缩放。 */
+  const [drawerWidth, setDrawerWidth] = useState(0)
 
   const handlePress = (id: IdType) => {
     switch (id) {
@@ -124,8 +139,14 @@ export default memo(() => {
 
 
   return (
-    <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
-      <Header />
+    <View
+      style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
+      onLayout={(e) => {
+        const width = e.nativeEvent.layout.width
+        if (width > 0 && width !== drawerWidth) setDrawerWidth(width)
+      }}
+    >
+      <Header width={drawerWidth || 300} />
       <ScrollView style={styles.menus}>
         <View style={styles.list}>
           {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
