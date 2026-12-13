@@ -2,7 +2,7 @@ import { memo, useCallback, useRef, useEffect } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions, AppState, type AppStateStatus } from 'react-native'
 import commonState from '@/store/common/state'
 import { setStatusbarHeight } from '@/core/common'
-import { windowSizeTools } from '@/utils/windowSizeTools'
+import { windowSizeTools, sameRect } from '@/utils/windowSizeTools'
 import { getRealWindowSize } from '@/utils/nativeModules/utils'
 
 /**
@@ -44,15 +44,26 @@ export default memo(() => {
       const insetRight = real ? Math.round(real.cutoutRight / density) : 0
       const insetTop = real ? Math.round(real.cutoutTop / density) : 0
       const statusBarInset = real ? Math.round(real.statusBarInset / density) : 0
-      // 摄像头孔洞的实际矩形（dp），保留给需要精确避让孔洞的场景
-      const camera = real && real.camRight > 0
-        ? {
-            left: Math.round(real.camLeft / density),
-            top: Math.round(real.camTop / density),
-            right: Math.round(real.camRight / density),
-            bottom: Math.round(real.camBottom / density),
-          }
-        : { left: 0, top: 0, right: 0, bottom: 0 }
+      // 摄像头孔洞的实际矩形（dp）。外屏有两个镜头孔，全部下发；
+      // 若系统合并成一个外包框，列表里就只有一项。
+      const camRects = real?.camRects?.length
+        ? real.camRects.map(rect => ({
+            left: Math.round(rect.left / density),
+            top: Math.round(rect.top / density),
+            right: Math.round(rect.right / density),
+            bottom: Math.round(rect.bottom / density),
+          }))
+        : []
+      const camera = camRects.length
+        ? camRects[0]
+        : real && real.camRight > 0
+          ? {
+              left: Math.round(real.camLeft / density),
+              top: Math.round(real.camTop / density),
+              right: Math.round(real.camRight / density),
+              bottom: Math.round(real.camBottom / density),
+            }
+          : { left: 0, top: 0, right: 0, bottom: 0 }
 
       const barHeight = getStatusbarHeight(fullH, statusBarInset)
       if (currentHeightRef.current !== barHeight) {
@@ -60,13 +71,19 @@ export default memo(() => {
         setStatusbarHeight(barHeight)
       }
       const currentSize = windowSizeTools.getSize()
-      if (currentSize.width !== fullW || currentSize.height !== fullH) {
+      // 尺寸不变但孔洞/旋转变了（翻转后同尺寸）也要下发，否则黑洞会停在上一个方向
+      const camChanged = !sameRect(windowSizeTools.getCamera(), camera) ||
+        windowSizeTools.getCamRects().length !== camRects.length ||
+        windowSizeTools.getRotation() !== (real?.rotation ?? 0)
+      if (currentSize.width !== fullW || currentSize.height !== fullH || camChanged) {
         windowSizeTools.setWindowSize(
           fullW,
           fullH,
           { width: fullW, height: fullH },
           { top: insetTop, right: insetRight, bottom: 0, left: 0 },
           camera,
+          camRects,
+          real?.rotation ?? 0,
         )
       }
     })

@@ -100,6 +100,16 @@ export const closeFlipPlayDetail = async(): Promise<boolean> => {
  * 折叠屏外屏全屏时系统给窗口 1208x1392，但 App 可用区(mAppBounds)仍是贴边的 810，
  * React Native 的 Dimensions 因此只拿到 249dp。用这个接口拿实际宽高做布局。
  */
+/** 一个摄像头孔洞的矩形（px，屏幕坐标系） */
+export interface CamRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+
 export const getRealWindowSize = async(): Promise<{
   width: number
   height: number
@@ -110,11 +120,15 @@ export const getRealWindowSize = async(): Promise<{
   cutoutTop: number
   cutoutRight: number
   cutoutBottom: number
-  /** 摄像头孔洞矩形（px，屏幕坐标系） */
+  /** 第一个孔洞矩形（px，屏幕坐标系），兼容旧字段 */
   camLeft: number
   camTop: number
   camRight: number
   camBottom: number
+  /** 全部非空孔洞矩形，外屏通常是两个镜头孔（也可能是系统合并后的一个外包框） */
+  camRects: CamRect[]
+  /** 屏幕旋转方向：0/1/2/3 = 0°/90°/180°/270° */
+  rotation: number
   statusBarInset: number
 } | null> => {
   try {

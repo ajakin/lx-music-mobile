@@ -333,12 +333,18 @@ public class UtilsModule extends ReactContextBaseJavaModule {
 
   /**
    * 关闭外屏播放详情页，回到主界面（列表页带时钟）。
+   *
+   * finish 之前必须把 ReactContext.mCurrentActivity 交还给主界面：
+   * JS 拿到 resolve 后会立刻调 RNN 的 Navigation.push 打开内屏播放页，
+   * 而 NavigationModule.activity() 会把当前 Activity 强转成 NavigationActivity。
+   * 如果此时还指向 FlipPlayDetailActivity 就直接 ClassCastException 崩溃。
    */
   @ReactMethod
   public void closeFlipPlayDetail(Promise promise) {
     try {
       Activity activity = reactContext.getCurrentActivity();
       if (activity instanceof cn.toside.music.mobile.FlipPlayDetailActivity) {
+        cn.toside.music.mobile.FlipPlayDetailActivity.restoreHostActivity();
         activity.finish();
         activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
       }
@@ -390,6 +396,8 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     int cutoutLeft = 0, cutoutTop = 0, cutoutRight = 0, cutoutBottom = 0;
     // 摄像头孔洞的实际矩形（px，屏幕坐标系），用于把孔包进装饰图形里
     int camLeft = 0, camTop = 0, camRight = 0, camBottom = 0;
+    // 所有非空孔洞矩形，按调用方给的顺序原样返回，让 JS 自己决定怎么用
+    WritableArray camRects = Arguments.createArray();
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
       android.view.WindowInsets insets = decorView.getRootWindowInsets();
       if (insets != null) {
@@ -400,18 +408,32 @@ public class UtilsModule extends ReactContextBaseJavaModule {
           cutoutRight = cutout.getSafeInsetRight();
           cutoutBottom = cutout.getSafeInsetBottom();
           try {
-            // getBoundingRects() 返回的是按边排列的四个槽位（上、下、左、右），
-            // 没孔洞的那一边是空矩形 Rect(0,0,0,0)。外屏的孔在右侧，
-            // 所以真正的孔洞在第 3 个（右侧槽位），不能直接取 get(0)。
+            // getBoundingRects() 返回的是按边排列的槽位（上、下、左、右），
+            // 没孔洞的那一边是空矩形 Rect(0,0,0,0)，必须过滤掉。
+            // 这里把全部非空矩形都吐给 JS，而不是只取第一个——
+            // 外屏有两个镜头孔，需要知道它们各自的矩形才能分别画。
             java.util.List<Rect> rects = cutout.getBoundingRects();
             if (rects != null) {
+              int index = 0;
               for (Rect rect : rects) {
-                if (rect.width() > 0 && rect.height() > 0) {
+                android.util.Log.d("LXFLIP", "cutout rect[" + index + "]="
+                  + rect.left + "," + rect.top + "," + rect.right + "," + rect.bottom
+                  + " size=" + rect.width() + "x" + rect.height());
+                index++;
+                if (rect.width() <= 0 || rect.height() <= 0) continue;
+                WritableMap item = Arguments.createMap();
+                item.putInt("left", rect.left);
+                item.putInt("top", rect.top);
+                item.putInt("right", rect.right);
+                item.putInt("bottom", rect.bottom);
+                item.putInt("width", rect.width());
+                item.putInt("height", rect.height());
+                camRects.pushMap(item);
+                if (camLeft == 0 && camTop == 0 && camRight == 0 && camBottom == 0) {
                   camLeft = rect.left;
                   camTop = rect.top;
                   camRight = rect.right;
                   camBottom = rect.bottom;
-                  break;
                 }
               }
             }
@@ -420,13 +442,21 @@ public class UtilsModule extends ReactContextBaseJavaModule {
         }
       }
     }
+    // 屏幕旋转方向：0/1/2/3 = 0°/90°/180°/270°，孔洞坐标随坐标系变化，
+    // JS 侧需要它来决定黑洞和音谱怎么排布
+    int rotation = 0;
+    try {
+      rotation = currentActivity.getWindowManager().getDefaultDisplay().getRotation();
+    } catch (Throwable ignored) {
+    }
     // 状态栏高度优先取系统资源，沉浸式模式下 window insets 常被清成 0
     int statusBarInset = 0;
     int resId = reactContext.getResources().getIdentifier("status_bar_height", "dimen", "android");
     if (resId > 0) statusBarInset = reactContext.getResources().getDimensionPixelSize(resId);
     android.util.Log.d("LXFLIP", "insets cutout=" + cutoutLeft + "," + cutoutTop + ","
       + cutoutRight + "," + cutoutBottom + " statusBar=" + statusBarInset
-      + " cam=" + camLeft + "," + camTop + "," + camRight + "," + camBottom);
+      + " cam=" + camLeft + "," + camTop + "," + camRight + "," + camBottom
+      + " rotation=" + rotation + " camRectCount=" + camRects.size());
     params.putInt("cutoutLeft", cutoutLeft);
     params.putInt("cutoutTop", cutoutTop);
     params.putInt("cutoutRight", cutoutRight);
@@ -435,6 +465,8 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     params.putInt("camTop", camTop);
     params.putInt("camRight", camRight);
     params.putInt("camBottom", camBottom);
+    params.putArray("camRects", camRects);
+    params.putInt("rotation", rotation);
     params.putInt("statusBarInset", statusBarInset);
     promise.resolve(params);
   }

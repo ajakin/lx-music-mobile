@@ -64,6 +64,9 @@ const emptyInsets: ScreenInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 const emptyCamera: CameraRect = { left: 0, top: 0, right: 0, bottom: 0 }
 const noopListeners: SizeHandler[] = []
 
+export const sameRect = (a: CameraRect, b: CameraRect) =>
+  a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom
+
 export const windowSizeTools = {
   size: {
     width: 0,
@@ -75,6 +78,10 @@ export const windowSizeTools = {
   },
   insets: emptyInsets,
   camera: emptyCamera,
+  /** 全部非空孔洞矩形（dp，屏幕坐标系）。外屏是两个镜头孔。 */
+  camRects: [] as CameraRect[],
+  /** 屏幕旋转方向：0/1/2/3 = 0°/90°/180°/270° */
+  rotation: 0,
   version: 0,
   listeners: noopListeners,
   getSize() {
@@ -88,6 +95,12 @@ export const windowSizeTools = {
   },
   getCamera() {
     return this.camera
+  },
+  getCamRects() {
+    return this.camRects
+  },
+  getRotation() {
+    return this.rotation
   },
   getVersion() {
     return this.version
@@ -118,7 +131,15 @@ export const windowSizeTools = {
     // console.log('init windowSizeTools')
     return size
   },
-  setWindowSize(width: number, height: number, full?: { width: number, height: number }, insets?: ScreenInsets, camera?: CameraRect) {
+  setWindowSize(
+    width: number,
+    height: number,
+    full?: { width: number, height: number },
+    insets?: ScreenInsets,
+    camera?: CameraRect,
+    camRects?: CameraRect[],
+    rotation?: number,
+  ) {
     this.size = {
       width: Math.round(width),
       height: Math.round(height),
@@ -135,6 +156,15 @@ export const windowSizeTools = {
         bottom: Math.round(camera.bottom),
       }
     }
+    if (camRects) {
+      this.camRects = camRects.map(rect => ({
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        right: Math.round(rect.right),
+        bottom: Math.round(rect.bottom),
+      }))
+    }
+    if (rotation != null) this.rotation = rotation
     this.version++
     for (const handler of this.listeners) handler(this.size)
   },
