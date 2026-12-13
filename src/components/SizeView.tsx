@@ -1,5 +1,5 @@
 import { memo, useCallback, useRef, useEffect } from 'react'
-import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions, AppState, type AppStateStatus } from 'react-native'
+import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions, AppState, DeviceEventEmitter, type AppStateStatus } from 'react-native'
 import commonState from '@/store/common/state'
 import { setStatusbarHeight } from '@/core/common'
 import { windowSizeTools, sameRect } from '@/utils/windowSizeTools'
@@ -26,11 +26,18 @@ export default memo(() => {
   const sizeRef = useRef<[number, number]>([0, 0])
   const probesRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
 
-  const applySize = useCallback((width: number, height: number) => {
+  /**
+   * 应用一次尺寸。
+   *
+   * force 用于「窗口宽高没变、但遮罩方位变了」的情况：竖屏倒转 180° 时
+   * 1208x1392 完全不变，去重会把这次刷新挡掉，insets 和孔洞就停在上一个
+   * 方向，内容压到摄像头上。旋转事件下来时必须强制重读。
+   */
+  const applySize = useCallback((width: number, height: number, force = false) => {
     const w = Math.round(width)
     const h = Math.round(height)
     if (!w || !h) return
-    if (sizeRef.current[0] === w && sizeRef.current[1] === h) return
+    if (!force && sizeRef.current[0] === w && sizeRef.current[1] === h) return
     sizeRef.current = [w, h]
 
     void getRealWindowSize().then(real => {
@@ -99,9 +106,9 @@ export default memo(() => {
 
   // 折叠屏内外屏接力时 onLayout 可能不会触发（root view 未被重新布局），
   // 用 measureInWindow 主动测量兜底，尺寸语义与 onLayout 一致。
-  const measureNow = useCallback(() => {
+  const measureNow = useCallback((force = false) => {
     viewRef.current?.measureInWindow((_x, _y, width, height) => {
-      applySize(width, height)
+      applySize(width, height, force)
     })
   }, [applySize])
 
@@ -114,9 +121,9 @@ export default memo(() => {
     for (const timer of probesRef.current) clearTimeout(timer)
     probesRef.current = []
   }, [])
-  const probeBurst = useCallback((delays = [0, 120, 400, 900]) => {
+  const probeBurst = useCallback((delays = [0, 120, 400, 900], force = false) => {
     clearProbes()
-    probesRef.current = delays.map(delay => setTimeout(measureNow, delay))
+    probesRef.current = delays.map(delay => setTimeout(() => { measureNow(force) }, delay))
   }, [clearProbes, measureNow])
 
   useEffect(() => {
@@ -127,6 +134,22 @@ export default memo(() => {
     })
 
     const dimensionsSub = Dimensions.addEventListener('change', () => { probeBurst() })
+
+    /* 屏幕旋转。原生用 DisplayManager 监听 rotation 变化后发这个事件，
+     * 因为倒转 180° 时 Configuration.orientation 仍是 PORTRAIT，
+     * onConfigurationChanged 压根不回调，Dimensions 也不会变。
+     *
+     * 这里不能走 measureNow：旋转瞬间窗口尺寸没变，measureInWindow 未必会回调，
+     * 而且宽度本来就没变，直接用记下的尺寸强制重读孔洞和安全边即可。
+     * 延迟几次是因为原生侧 getRealMetrics / cutout 有时要过一两帧才跟上。 */
+    const rotationSub = DeviceEventEmitter.addListener('LXScreenRotated', () => {
+      for (const delay of [0, 120, 400]) {
+        probesRef.current.push(setTimeout(() => {
+          const [w, h] = sizeRef.current
+          if (w && h) applySize(w, h, true)
+        }, delay))
+      }
+    })
 
     const handleSettingUpdate = (keys: Array<keyof LX.AppSetting>) => {
       if (!keys.includes('common.alwaysKeepStatusbarHeight') || !sizeRef.current[1]) return
@@ -144,9 +167,10 @@ export default memo(() => {
       clearProbes()
       appStateSub.remove()
       dimensionsSub.remove()
+      rotationSub.remove()
       global.state_event.off('configUpdated', handleSettingUpdate)
     }
-  }, [clearProbes, probeBurst])
+  }, [applySize, clearProbes, probeBurst])
 
   return (<View ref={viewRef} style={StyleSheet.absoluteFill} onLayout={handleLayout} />)
 })

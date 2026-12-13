@@ -36,6 +36,8 @@ public class FlipPlayDetailActivity extends android.app.Activity {
 
   private ReactRootView rootView;
   private ReactInstanceManager instanceManager;
+  /** 屏幕旋转监听。竖屏倒转 180° 不会触发 onConfigurationChanged，只能靠它。 */
+  private android.hardware.display.DisplayManager.DisplayListener rotationListener;
   /** 上次恢复 JS 运行时的时间，避免 onResume / onWindowFocusChanged 连续重复反射 */
   private long lastResumeAt = 0;
 
@@ -63,6 +65,7 @@ public class FlipPlayDetailActivity extends android.app.Activity {
       resumeJsRuntime();
     });
     FlipWindowHelper.attachLayoutSync(this);
+    rotationListener = FlipWindowHelper.watchRotation(this);
   }
 
   /** 记下宿主 Activity。onCreate 阶段 mCurrentActivity 还没被本类覆盖。 */
@@ -208,6 +211,8 @@ public class FlipPlayDetailActivity extends android.app.Activity {
 
   @Override
   protected void onDestroy() {
+    FlipWindowHelper.unwatchRotation(this, rotationListener);
+    rotationListener = null;
     if (rootView != null) {
       ReactRootView view = rootView;
       rootView = null;

@@ -178,4 +178,73 @@ final class FlipWindowHelper {
     } catch (Throwable ignored) {
     }
   }
+
+  /** 当前屏幕旋转方向：0/1/2/3 = 0°/90°/180°/270° */
+  static int currentRotation(Activity activity) {
+    try {
+      return activity.getWindowManager().getDefaultDisplay().getRotation();
+    } catch (Throwable ignored) {
+      return 0;
+    }
+  }
+
+  /**
+   * 监听屏幕旋转。
+   *
+   * 为什么不能靠 onConfigurationChanged：竖屏和倒转 180° 的
+   * Configuration.orientation 都是 PORTRAIT，系统认为配置没变，
+   * 压根不回调 onConfigurationChanged，只做一次布局重排。
+   * 于是尺寸、孔洞、safe inset 都不会更新，JS 侧完全不知道转过来了。
+   *
+   * DisplayListener.onDisplayChanged 对任何旋转都会回调，这才是可靠信号。
+   * 这里比对 rotation 前后值，真变了才通知 JS，避免无意义刷新。
+   *
+   * 返回的 DisplayListener 需要调用方在销毁时反注册。
+   */
+  static android.hardware.display.DisplayManager.DisplayListener watchRotation(final Activity activity) {
+    android.hardware.display.DisplayManager manager =
+      (android.hardware.display.DisplayManager) activity.getSystemService(Activity.DISPLAY_SERVICE);
+    if (manager == null) return null;
+
+    final int[] lastRotation = { currentRotation(activity) };
+    android.hardware.display.DisplayManager.DisplayListener listener =
+      new android.hardware.display.DisplayManager.DisplayListener() {
+        @Override
+        public void onDisplayAdded(int displayId) {}
+
+        @Override
+        public void onDisplayRemoved(int displayId) {}
+
+        @Override
+        public void onDisplayChanged(int displayId) {
+          if (displayId != android.view.Display.DEFAULT_DISPLAY) return;
+          int rotation = currentRotation(activity);
+          if (rotation == lastRotation[0]) return;
+          lastRotation[0] = rotation;
+          if (isDebuggable(activity)) {
+            android.util.Log.d("LXFLIP", activity.getClass().getSimpleName()
+              + " rotation -> " + rotation);
+          }
+          // 旋转后 safe inset 的左右侧会互换（孔洞从右下转到左上），
+          // 必须连尺寸一起重新取，JS 才能重排避让
+          applyRealDisplayMetrics(activity);
+          notifyDimensionsChanged(activity);
+          emitJsEvent(activity, "LXScreenRotated", rotation);
+        }
+      };
+    manager.registerDisplayListener(listener, null);
+    return listener;
+  }
+
+  /** 反注册旋转监听 */
+  static void unwatchRotation(Activity activity,
+                              android.hardware.display.DisplayManager.DisplayListener listener) {
+    if (listener == null) return;
+    try {
+      android.hardware.display.DisplayManager manager =
+        (android.hardware.display.DisplayManager) activity.getSystemService(Activity.DISPLAY_SERVICE);
+      if (manager != null) manager.unregisterDisplayListener(listener);
+    } catch (Throwable ignored) {
+    }
+  }
 }

@@ -8,8 +8,8 @@ import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager
 import Lyric from './Lyric'
 import CameraHoles from './components/CameraHoles'
 import { usePlayerMusicInfo, useIsPlay } from '@/store/player/hook'
-import { useWindowSize } from '@/utils/hooks'
-import { isOuterFullScreen, getSafeContentSize } from '@/utils/windowSizeTools'
+import { useWindowSize, useSafeContentSize } from '@/utils/hooks'
+import { isOuterFullScreen } from '@/utils/windowSizeTools'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import commonState, { type InitState as CommonState } from '@/store/common/state'
@@ -213,11 +213,10 @@ export default memo(({ componentId }: { componentId: string }) => {
 
   /* 外屏歌词要待在摄像头孔洞之外的安全列里，否则文字会被硬件遮挡。
    * 遮挡在哪一侧由系统 safe inset 决定：竖屏在右，倒转 180° 在左，
-   * 所以宽度和水平偏移都取自 getSafeContentSize，不能写死左边。 */
-  const outerSafe = useMemo(
-    () => getSafeContentSize(winWidth, winHeight),
-    [winWidth, winHeight],
-  )
+   * 所以宽度和水平偏移都取自 getSafeContentSize，不能写死左边。
+   * 用 hook 而不是 useMemo(w, h)：倒转 180° 时宽高不变、只有安全边换了左右，
+   * 以宽高为依赖不会重算，内容就会压到摄像头上。 */
+  const outerSafe = useSafeContentSize()
 
   useEffect(() => {
     let appstateListener = AppState.addEventListener('change', (state) => {

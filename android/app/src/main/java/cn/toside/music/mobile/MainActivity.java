@@ -11,6 +11,9 @@ import com.reactnativenavigation.NavigationActivity;
 
 public class MainActivity extends NavigationActivity {
 
+  /** 屏幕旋转监听。竖屏倒转 180° 不会触发 onConfigurationChanged，只能靠它。 */
+  private android.hardware.display.DisplayManager.DisplayListener rotationListener;
+
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -18,6 +21,14 @@ public class MainActivity extends NavigationActivity {
     FlipWindowHelper.applyFullScreenWindow(this);
     FlipWindowHelper.applyRealDisplayMetrics(this);
     FlipWindowHelper.attachLayoutSync(this);
+    rotationListener = FlipWindowHelper.watchRotation(this);
+  }
+
+  @Override
+  protected void onDestroy() {
+    FlipWindowHelper.unwatchRotation(this, rotationListener);
+    rotationListener = null;
+    super.onDestroy();
   }
 
   @Override

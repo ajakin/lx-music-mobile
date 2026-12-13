@@ -3,10 +3,9 @@ import { View, TouchableHighlight } from 'react-native'
 
 import Modal, { type ModalType } from './Modal'
 import { Icon } from '@/components/common/Icon'
-import { useKeyboard, useWindowSize } from '@/utils/hooks'
+import { useKeyboard, useWindowSize, useSafeContentSize } from '@/utils/hooks'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
-import { getSafeContentSize } from '@/utils/windowSizeTools'
 import Text from './Text'
 import { scaleSizeH } from '@/utils/pixelRatio'
 
@@ -79,8 +78,8 @@ export default forwardRef<DialogType, DialogProps>(({
    * 外屏右侧有 122dp 摄像头禁区，用 90% 屏宽会把弹窗右半边压到禁区里被物理遮挡，
    * 放大字体后更明显（按钮文字变长，溢出更严重）。
    * 标题栏高度同理：固定 20dp 装不下放大后的标题，会被裁成半行。 */
+  const safe = useSafeContentSize()
   const box = useMemo(() => {
-    const safe = getSafeContentSize(winSize.width, winSize.height)
     const maxW = Math.max(Math.round(safe.width * 0.92), 1)
     return {
       maxWidth: maxW,
@@ -88,7 +87,7 @@ export default forwardRef<DialogType, DialogProps>(({
       maxHeight: Math.round(winSize.height * 0.78),
       headerHeight: scaleSizeH(HEADER_HEIGHT),
     }
-  }, [winSize.width, winSize.height])
+  }, [safe.width, winSize.height])
 
   useImperativeHandle(ref, () => ({
     setVisible(visible: boolean) {
