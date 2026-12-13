@@ -13,6 +13,7 @@ import themeState from '@/store/theme/state'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools, isOuterFullScreen } from '@/utils/windowSizeTools'
+import { playPageStore } from '@/standalone/playPage'
 import { openFlipPlayDetail } from '@/utils/nativeModules/utils'
 import { type ListInfoItem } from '@/store/songlist/state'
 
@@ -54,6 +55,10 @@ export async function pushHomeScreen() {
   })
 }
 export function pushPlayDetailScreen(componentId: string, skipAnimation = false, forceOuter?: boolean) {
+  // 从列表 / 播放条主动打开播放页：一律从封面页开始，不带上一次的歌词页。
+  // 换乘时共享状态处于冻结态（screenFlip 里先 markInherit），这里的 reset 会被忽略，
+  // 所以不会影响「歌词→歌词」的接力。
+  playPageStore.set(0)
   // 外屏全屏时播放页要隐藏系统时钟悬浮层，只能走独立 Activity（见 FlipPlayDetailActivity）。
   // forceOuter 用于内外屏切换：那一刻窗口尺寸可能还没刷新，不能靠它判断。
   const outer = forceOuter ?? isOuterFullScreen(windowSizeTools.getSize().width, windowSizeTools.getSize().height)

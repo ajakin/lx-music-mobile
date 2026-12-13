@@ -31,6 +31,7 @@ export const initScreenFlip = () => {
 const handleFlip = async(outer: boolean) => {
   // 动态引入，避免启动早期和 navigation 形成循环依赖
   const { navigations } = await import('@/navigation')
+  console.log('[LXFLIP] flip -> outer=', outer, 'page=', playPageStore.get())
 
   if (!outer) {
     // 外屏播放页被展开到内屏：关掉独立 Activity，改用 RNN 的常规详情页

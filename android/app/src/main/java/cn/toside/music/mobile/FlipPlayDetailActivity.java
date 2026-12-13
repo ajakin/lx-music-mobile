@@ -23,6 +23,17 @@ public class FlipPlayDetailActivity extends android.app.Activity {
 
   private static final String MODULE_NAME = "LXFlipPlayDetail";
 
+  /**
+   * 发起本页面的宿主 Activity（MainActivity，它是 NavigationActivity 的子类）。
+   *
+   * 必须记住它：onResume 会把 ReactContext.mCurrentActivity 指向本类，好让 Modal
+   * 挂到本页面窗口上；但展开到内屏时 JS 紧接着要调 RNN 的 Navigation.push，
+   * 而 NavigationModule.activity() 会把当前 Activity 强转成 NavigationActivity，
+   * 指向本类就直接 ClassCastException 崩溃（进程被杀 → 落到列表页）。
+   * 所以离开本页面之前要把引用交还给宿主。
+   */
+  private static java.lang.ref.WeakReference<android.app.Activity> hostActivityRef;
+
   private ReactRootView rootView;
   private ReactInstanceManager instanceManager;
   /** 上次恢复 JS 运行时的时间，避免 onResume / onWindowFocusChanged 连续重复反射 */
@@ -38,6 +49,9 @@ public class FlipPlayDetailActivity extends android.app.Activity {
     ReactNativeHost host = ((MainApplication) getApplication()).getReactNativeHost();
     instanceManager = host.getReactInstanceManager();
 
+    // 此时 mCurrentActivity 还指向宿主，先记下来，后面交还要用
+    captureHostActivity();
+
     rootView = new ReactRootView(this);
     rootView.startReactApplication(instanceManager, MODULE_NAME, new Bundle());
     setContentView(rootView);
@@ -49,6 +63,48 @@ public class FlipPlayDetailActivity extends android.app.Activity {
       resumeJsRuntime();
     });
     FlipWindowHelper.attachLayoutSync(this);
+  }
+
+  /** 记下宿主 Activity。onCreate 阶段 mCurrentActivity 还没被本类覆盖。 */
+  private void captureHostActivity() {
+    try {
+      com.facebook.react.bridge.ReactContext reactContext = instanceManager == null
+        ? null : instanceManager.getCurrentReactContext();
+      if (reactContext == null) return;
+      java.lang.reflect.Field field = com.facebook.react.bridge.ReactContext.class
+        .getDeclaredField("mCurrentActivity");
+      field.setAccessible(true);
+      Object value = field.get(reactContext);
+      if (!(value instanceof java.lang.ref.WeakReference)) return;
+      Object activity = ((java.lang.ref.WeakReference<?>) value).get();
+      if (activity instanceof android.app.Activity && activity != this) {
+        hostActivityRef = new java.lang.ref.WeakReference<>((android.app.Activity) activity);
+      }
+    } catch (Throwable ignored) {
+    }
+  }
+
+  /**
+   * 把 ReactContext.mCurrentActivity 交还给宿主 Activity。
+   *
+   * 两处调用：关闭本页面前（JS 马上要 push RNN 页面）、以及 onDestroy 兜底。
+   * 交还后 RNN 拿到的就是 NavigationActivity，不会再强转崩溃。
+   */
+  public static void restoreHostActivity() {
+    java.lang.ref.WeakReference<android.app.Activity> ref = hostActivityRef;
+    android.app.Activity host = ref == null ? null : ref.get();
+    if (host == null) return;
+    try {
+      ReactNativeHost nativeHost = ((MainApplication) host.getApplication()).getReactNativeHost();
+      com.facebook.react.bridge.ReactContext reactContext = nativeHost
+        .getReactInstanceManager().getCurrentReactContext();
+      if (reactContext == null) return;
+      java.lang.reflect.Field field = com.facebook.react.bridge.ReactContext.class
+        .getDeclaredField("mCurrentActivity");
+      field.setAccessible(true);
+      field.set(reactContext, new java.lang.ref.WeakReference<>(host));
+    } catch (Throwable ignored) {
+    }
   }
 
   @Override
@@ -157,6 +213,8 @@ public class FlipPlayDetailActivity extends android.app.Activity {
       rootView = null;
       view.unmountReactApplication();
     }
+    // 兜底：万一不是从 JS 关的（返回键、进程回收），也要把 currentActivity 交还
+    restoreHostActivity();
     super.onDestroy();
   }
 }
