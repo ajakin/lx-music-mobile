@@ -112,21 +112,25 @@ export default memo(({
   const compact = outer && lyricPage
   const showCover = !lyricPage
 
-  // 外屏：控制区收在左侧安全列内，避免按钮落进摄像头孔洞
+  // 外屏：控制区收在安全列内，避免按钮落进摄像头孔洞。
+  // 遮挡侧随旋转变化（竖屏在右、倒转在左），所以用 offsetX 推过去而不是写死左对齐。
   const columnStyle = useMemo(() => ({
     width: safe.width,
+    marginLeft: safe.offsetX,
     paddingLeft: PAD,
     paddingRight: PAD,
-  }), [safe.width])
+  }), [safe.offsetX, safe.width])
 
-  // 标题在整屏居中，避开左右两角的悬浮按钮。歌词页把标题上移收紧，给歌词腾高度
+  // 标题在整屏居中，避开左右两角的悬浮按钮。歌词页把标题上移收紧，给歌词腾高度。
+  // 外屏要居中在安全列里：倒转 180° 时摄像头在左上，按整屏居中会把标题压到硬件上。
   const titleStyle = useMemo(() => ({
-    width: winSize.width,
+    width: outer ? safe.width : winSize.width,
+    marginLeft: outer ? safe.offsetX : 0,
     paddingTop: statusBarHeight + (outer ? (compact ? 16 : 34) : 26),
     paddingLeft: 58,
     paddingRight: 58,
     alignItems: 'center' as const,
-  }), [compact, outer, statusBarHeight, winSize.width])
+  }), [compact, outer, safe.offsetX, safe.width, statusBarHeight, winSize.width])
 
   // 内屏封面：宽度留白 3.5 倍边距，同时不超过可用高度的 0.72，避免顶到控制区
   const coverSize = useMemo(() => {

@@ -31,17 +31,20 @@ export default ({ children, fullScreen = false }: Props) => {
   const fullSize = windowSizeTools.getFullSize()
   const safe = getSafeContentSize(windowSize.width, windowSize.height)
 
-  // 普通页面贴边：宽度限制在左侧安全区；播放页铺满整屏。
+  // 普通页面贴在「没有摄像头的那一侧」：宽度限制在安全区内，并按遮挡侧整体推移。
+  // 竖屏时摄像头在右下（offsetX=0，贴左）；倒转 180° 后到了左上（offsetX=122dp，贴右）。
+  // 播放页铺满整屏，不做偏移，由页面自己避让。
   const areaWidth = fullScreen ? (fullSize.width || windowSize.width) : safe.width
   const areaHeight = fullSize.height || windowSize.height
+  const areaOffsetX = fullScreen ? 0 : safe.offsetX
 
   const bgStyle = useMemo(() => ({
     position: 'absolute' as const,
-    left: 0,
+    left: areaOffsetX,
     top: 0,
     height: areaHeight,
     width: areaWidth,
-  }), [areaHeight, areaWidth])
+  }), [areaHeight, areaOffsetX, areaWidth])
 
   return (
     <>
@@ -57,7 +60,13 @@ export default ({ children, fullScreen = false }: Props) => {
         </ImageBackground>
         <View
           key={sizeKey}
-          style={{ flex: 1, width: areaWidth, flexDirection: 'column', backgroundColor: pic ? undefined : theme['c-main-background'] }}
+          style={{
+            flex: 1,
+            width: areaWidth,
+            marginLeft: areaOffsetX,
+            flexDirection: 'column',
+            backgroundColor: pic ? undefined : theme['c-main-background'],
+          }}
         >
           {children}
         </View>

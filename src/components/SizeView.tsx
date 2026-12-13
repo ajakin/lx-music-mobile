@@ -39,20 +39,24 @@ export default memo(() => {
       // 整屏尺寸（背景可用）
       const fullW = real && real.width > 0 ? Math.round(real.width / density) : w
       const fullH = real && real.height > 0 ? Math.round(real.height / density) : h
-      // 摄像头模组占用的安全边距。MIX Flip 2 外屏是屏幕右下角一块 398x728px 的区域，
-      // 系统以 DisplayCutout right inset 的形式给出，内容压上去会被摄像头物理遮挡。
+      // 摄像头模组占用的安全边距。MIX Flip 2 外屏竖屏时是屏幕右下角一块
+      // 398x728px 的区域，系统以 DisplayCutout right inset 的形式给出；
+      // 倒转 180° 后模组转到左上，同一块区域变成 left inset。
+      // 两侧都要下发，不能只取 right —— 否则旋转后内容会压到摄像头上。
       const insetRight = real ? Math.round(real.cutoutRight / density) : 0
+      const insetLeft = real ? Math.round(real.cutoutLeft / density) : 0
       const insetTop = real ? Math.round(real.cutoutTop / density) : 0
+      const insetBottom = real ? Math.round(real.cutoutBottom / density) : 0
       const statusBarInset = real ? Math.round(real.statusBarInset / density) : 0
       // 摄像头孔洞的实际矩形（dp）。外屏有两个镜头孔，全部下发；
       // 若系统合并成一个外包框，列表里就只有一项。
       const camRects = real?.camRects?.length
         ? real.camRects.map(rect => ({
-            left: Math.round(rect.left / density),
-            top: Math.round(rect.top / density),
-            right: Math.round(rect.right / density),
-            bottom: Math.round(rect.bottom / density),
-          }))
+          left: Math.round(rect.left / density),
+          top: Math.round(rect.top / density),
+          right: Math.round(rect.right / density),
+          bottom: Math.round(rect.bottom / density),
+        }))
         : []
       const camera = camRects.length
         ? camRects[0]
@@ -80,7 +84,7 @@ export default memo(() => {
           fullW,
           fullH,
           { width: fullW, height: fullH },
-          { top: insetTop, right: insetRight, bottom: 0, left: 0 },
+          { top: insetTop, right: insetRight, bottom: insetBottom, left: insetLeft },
           camera,
           camRects,
           real?.rotation ?? 0,

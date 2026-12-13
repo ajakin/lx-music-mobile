@@ -211,9 +211,11 @@ export default memo(({ componentId }: { componentId: string }) => {
     }
   }
 
-  // 外屏歌词必须待在摄像头孔洞左侧的安全列里，否则文字会被硬件遮挡
-  const outerSafeWidth = useMemo(
-    () => getSafeContentSize(winWidth, winHeight).width,
+  /* 外屏歌词要待在摄像头孔洞之外的安全列里，否则文字会被硬件遮挡。
+   * 遮挡在哪一侧由系统 safe inset 决定：竖屏在右，倒转 180° 在左，
+   * 所以宽度和水平偏移都取自 getSafeContentSize，不能写死左边。 */
+  const outerSafe = useMemo(
+    () => getSafeContentSize(winWidth, winHeight),
     [winWidth, winHeight],
   )
 
@@ -253,7 +255,7 @@ export default memo(({ componentId }: { componentId: string }) => {
           spaceHeight={outer ? lyricBox.spaceHeight : undefined}
           light={outer}
           fontScale={outer ? 1.12 : 1}
-          lineWidth={outer ? outerSafeWidth - 28 : undefined}
+          lineWidth={outer ? outerSafe.width - 28 : undefined}
         />
       )
     : null
@@ -289,8 +291,10 @@ export default memo(({ componentId }: { componentId: string }) => {
             }}
           >
             <View style={{ width: winWidth, height: winHeight }} />
-            {/* 歌词行由 lineWidth 锁在摄像头左侧的安全列内，容器仍占满一页保证分页对齐 */}
-            <View style={{ width: winWidth, height: winHeight, overflow: 'hidden' }}>
+            {/* 歌词行由 lineWidth 锁在安全列内，容器仍占满一页保证分页对齐。
+                offsetX 把整列推到没有摄像头的那一侧：竖屏遮挡在右（偏移 0），
+                倒转 180° 遮挡在左（右移一个遮挡宽度）。 */}
+            <View style={{ width: winWidth, height: winHeight, overflow: 'hidden', paddingLeft: outerSafe.offsetX }}>
               {lyricNode}
             </View>
           </ScrollView>

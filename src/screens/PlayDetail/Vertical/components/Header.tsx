@@ -9,6 +9,8 @@ import { scaleSizeH } from '@/utils/pixelRatio'
 import commonState from '@/store/common/state'
 import SettingPopup, { type SettingPopupType } from '../../components/SettingPopup'
 import { useStatusbarHeight } from '@/store/common/hook'
+import { getSafeContentSize } from '@/utils/windowSizeTools'
+import { useWindowSize } from '@/utils/hooks'
 import { closeFlipPlayDetail } from '@/utils/nativeModules/utils'
 import { flipStandalone } from '@/standalone/state'
 
@@ -35,6 +37,12 @@ const FloatBtn = ({ icon, onPress }: { icon: string, onPress: () => void }) => (
 export default memo(() => {
   const popupRef = useRef<SettingPopupType>(null)
   const statusBarHeight = useStatusbarHeight()
+  const winSize = useWindowSize()
+  /* 外层横向范围收在安全列里。
+   * 返回键在最左侧，倒转 180° 时摄像头正好在左上，不避让就会被硬件挡住。
+   * left 取遮挡侧偏移、right 取遮挡宽度，两种方向都能正确落在安全列内
+   * （竖屏：left=0 right=122；倒转：left=122 right=0）。 */
+  const safe = getSafeContentSize(winSize.width, winSize.height)
 
   const back = () => {
     // 外屏播放页跑在独立 Activity 里，RNN 栈里没有它，直接 finish 回主界面
@@ -51,7 +59,13 @@ export default memo(() => {
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: statusBarHeight }}
+      style={{
+        position: 'absolute',
+        left: safe.offsetX,
+        right: safe.edge == 'right' ? safe.inset : 0,
+        top: 0,
+        paddingTop: statusBarHeight,
+      }}
       nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
     >
       <StatusBar />

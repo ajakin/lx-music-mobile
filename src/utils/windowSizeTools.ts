@@ -51,13 +51,48 @@ export const isOuterFullScreen = (width: number, height: number) => {
 /**
  * 返回当前屏幕可安全排布内容的区域（dp）。
  *
- * 外屏全屏时右侧是摄像头模组，内容压上去会被物理遮挡，这里扣掉遮挡宽度。
+ * 外屏全屏时一侧是摄像头模组，内容压上去会被物理遮挡，这里扣掉那一侧。
  * 普通页面用它做布局；播放详情页可以让背景铺满整屏，只在排版时避让。
+ *
+ * 遮挡在哪一侧由系统给的 safe inset 决定，不能写死右边：
+ * - 竖屏（rotation=0）孔洞在右下 → safeInsetRight=122dp
+ * - 倒转 180°（rotation=2）孔洞转到左上 → safeInsetLeft=122dp
+ * 所以 amount 取左右两者中较大的那个，edge 指出是哪一侧，
+ * 调用方用 edge 决定内容靠哪边对齐（用 offsetX）。
  */
-export const getSafeContentSize = (width: number, height: number) => {
-  const insetRight = windowSizeTools.insets.right
-  if (!insetRight || !isOuterFullScreen(width, height)) return { width, height, insetRight: 0 }
-  return { width: Math.max(width - insetRight, 1), height, insetRight }
+export interface SafeContentSize {
+  /** 可用内容宽度（已扣掉摄像头遮挡） */
+  width: number
+  height: number
+  /** 内容区相对于整屏左边缘的偏移。避让左侧时为遮挡宽度，否则为 0 */
+  offsetX: number
+  /** 遮挡所在侧；没有遮挡时为 null */
+  edge: 'left' | 'right' | null
+  /** 遮挡宽度（dp），无遮挡为 0 */
+  inset: number
+}
+
+export const getSafeContentSize = (width: number, height: number): SafeContentSize => {
+  const { left, right } = windowSizeTools.insets
+  if (!isOuterFullScreen(width, height) || (left <= 0 && right <= 0)) {
+    return { width, height, offsetX: 0, edge: null, inset: 0 }
+  }
+  // 同一时刻只可能有一侧有孔洞；万一两侧都有，按较宽的那侧避让
+  const edge: 'left' | 'right' = left >= right ? 'left' : 'right'
+  const inset = Math.max(left, right)
+  return {
+    width: Math.max(width - inset, 1),
+    height,
+    offsetX: edge == 'left' ? inset : 0,
+    edge,
+    inset,
+  }
+}
+
+/** 兼容旧调用：只要宽度和右侧遮挡（垂直外屏的常见情况） */
+export const getSafeWidth = (width: number, height: number) => {
+  const safe = getSafeContentSize(width, height)
+  return { width: safe.width, height: safe.height, insetRight: safe.inset }
 }
 
 const emptyInsets: ScreenInsets = { top: 0, right: 0, bottom: 0, left: 0 }
