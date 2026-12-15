@@ -23,12 +23,11 @@ let activeToken = 0
 
 export default memo(({ componentId }: { componentId: string }) => {
   // const theme = useTheme()
-  /* 只在首次渲染时取一次继承页。
+  /* 首次渲染时读一次要落位的页。
    *
-   * 不能写成 useRef(playPageStore.consume())：useRef 的参数表达式每次渲染都会求值，
-   * 于是每次重渲染都调一次 consume()。换乘时旧界面（外屏 Activity / 内屏 RNN 页）
-   * 会因为尺寸变化先重渲染几次，把还没被新界面取走的标记 consume 成 null，
-   * 新界面再取就只能是 null → 落到封面页，表现就是「歌词页换乘变详情页」。 */
+   * 不能写成 useRef(playPageStore.consume())：useRef 的参数表达式每次渲染都会求值。
+   * 换乘时旧屏幕因尺寸变化会先重挂载，新挂载的实例读的也是同一个「当前页」，
+   * 所以读取不是一次性的，真正切过去的那套界面同样读得到正确页码。 */
   const initialPageRef = useRef<number | null | undefined>(undefined)
   if (initialPageRef.current === undefined) {
     initialPageRef.current = playPageStore.consume()
@@ -162,7 +161,8 @@ export default memo(({ componentId }: { componentId: string }) => {
       }, delay))
     }
     timers.push(setTimeout(() => {
-      playPageStore.unlock()
+      // 旧实例可能在换乘过程中短暂存活，不能让它提前解冻共享页码
+      if (isActive()) playPageStore.unlock()
     }, 700))
     screenkeepAwake()
     return () => { for (const timer of timers) clearTimeout(timer) }

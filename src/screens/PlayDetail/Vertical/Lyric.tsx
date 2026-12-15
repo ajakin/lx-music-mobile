@@ -345,23 +345,30 @@ export default ({ paddingTop = 0, paddingBottom = 0, spaceHeight, light = false,
 
   return (
     <View style={{ flex: 1, paddingTop, paddingBottom }}>
-      <FlatList
-        data={lyricLines}
-        renderItem={renderItem}
-        keyExtractor={getkey}
-        style={styles.container}
-        ref={flatListRef}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={spaceComponent}
-        ListFooterComponent={spaceComponent}
-        onScrollBeginDrag={handleScrollBeginDrag}
-        onScrollEndDrag={onScrollEndDrag}
-        fadingEdgeLength={100}
-        initialNumToRender={Math.max(line + 10, 10)}
-        onScrollToIndexFailed={handleScrollToIndexFailed}
-        onScroll={handleScroll}
-      />
-      { isShowLyricProgressSetting ? <PlayLine ref={playLineRef} onPlayLine={handlePlayLine} /> : null }
+      {/* 歌词列表和拖拽进度线必须放在同一个无内边距的容器里。
+       * PlayLine 用 top:'40%' 定位，偏移量又按 FlatList 的 layoutMeasurement.height 计算；
+       * 如果直接挂在带 paddingTop/Bottom 的外层上，绝对定位吃不到 padding，
+       * 进度线会整体上移 paddingTop，算出来的目标行比手指所在行靠后约两行。
+       * 单独套一层 flex:1 让两者共享同一坐标系（高度、原点都一致）。 */}
+      <View style={{ flex: 1 }}>
+        <FlatList
+          data={lyricLines}
+          renderItem={renderItem}
+          keyExtractor={getkey}
+          style={styles.container}
+          ref={flatListRef}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={spaceComponent}
+          ListFooterComponent={spaceComponent}
+          onScrollBeginDrag={handleScrollBeginDrag}
+          onScrollEndDrag={onScrollEndDrag}
+          fadingEdgeLength={100}
+          initialNumToRender={Math.max(line + 10, 10)}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
+          onScroll={handleScroll}
+        />
+        { isShowLyricProgressSetting ? <PlayLine ref={playLineRef} onPlayLine={handlePlayLine} /> : null }
+      </View>
     </View>
   )
 }
